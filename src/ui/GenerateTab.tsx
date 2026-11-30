@@ -4,6 +4,7 @@ import { validate } from '../model/validate';
 import type { ConflictInfo, SolveProgress, SolveResult } from '../solver/solver';
 import type { SoftViolation } from '../solver/soft';
 import { findSoftViolations } from '../solver/soft';
+import { lockedCount, pruneLocks, withLocksAsFixed } from '../model/edit';
 import SolverWorker from '../solver/worker?worker&inline';
 import type { TabProps } from './common';
 import { classesLabel } from './labels';
@@ -83,6 +84,9 @@ export function SoftReport({ data, list }: { data: SchoolData; list: SoftViolati
 export function GenerateTab({ data, update, onShow }: TabProps & { onShow: () => void }) {
   const [state, setState] = useState<State>({ phase: 'idle' });
   const [limitSec, setLimitSec] = useState(60);
+  const nLocked = lockedCount(data.timetable);
+  const [keepLocked, setKeepLocked] = useState(true);
+  const useLocks = keepLocked && nLocked > 0;
   const worker = useRef<Worker | null>(null);
   const issues = validate(data);
   const errors = issues.filter((i) => i.level === 'error');
@@ -100,12 +104,12 @@ export function GenerateTab({ data, update, onShow }: TabProps & { onShow: () =>
       if (e.data.type === 'done') {
         const result: SolveResult = e.data.result;
         setState({ phase: 'done', result });
-        update((d) => ({ ...d, timetable: { placements: result.placements, createdAt: new Date().toISOString(), conflicts: result.conflicts, softPenalty: result.softPenalty } }));
+        update((d) => ({ ...d, timetable: pruneLocks({ placements: result.placements, createdAt: new Date().toISOString(), conflicts: result.conflicts, softPenalty: result.softPenalty, locked: useLocks ? d.timetable?.locked : undefined }) }));
         w.terminate();
         worker.current = null;
       }
     };
-    w.postMessage({ type: 'solve', data, timeLimitMs: limitSec * 1000, seed: Math.floor(Math.random() * 1e9) });
+    w.postMessage({ type: 'solve', data: useLocks ? withLocksAsFixed(data, data.timetable) : data, timeLimitMs: limitSec * 1000, seed: Math.floor(Math.random() * 1e9) });
   };
   const stop = () => {
     worker.current?.terminate();
@@ -153,7 +157,13 @@ export function GenerateTab({ data, update, onShow }: TabProps & { onShow: () =>
           )}
           {errors.length > 0 && state.phase !== 'running' && <span className="hint">点検で見つかった問題があるため、重なりが残る可能性があります。</span>}
         </div>
-        {data.timetable && state.phase !== 'running' && <p className="hint">作り直すと、今の時間割は置き換わります。残したい場合は先に「ファイルに保存」してください。</p>}
+        {nLocked > 0 && state.phase !== 'running' && (
+          <label className="inline keep-locked">
+            <input type="checkbox" checked={keepLocked} onChange={(e) => setKeepLocked(e.target.checked)} />
+            時間割の画面で固定した{nLocked}コマは動かさず、残りだけを作り直す
+          </label>
+        )}
+        {data.timetable && state.phase !== 'running' && <p className="hint">作り直すと、今の時間割は置き換わります（「元に戻す」はできません）。残したい場合は先に「ファイルに保存」してください。</p>}
 
         {state.phase === 'running' && (
           <div className="progress">

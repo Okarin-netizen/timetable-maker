@@ -1,19 +1,26 @@
-import { useMemo, useState } from 'react';
-import type { SchoolData } from '../model/types';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { SchoolData, SlotPos, Timetable } from '../model/types';
 import { findConflicts } from '../solver/solver';
 import { SoftReport, describeConflict } from './GenerateTab';
 import { findSoftViolations } from '../solver/soft';
-import { classesLabel } from './labels';
+import { classesLabel, slotLabel } from './labels';
 import { chipStyle, subjectHue } from './colors';
+import type { Update } from './common';
+import type { TargetState } from '../model/edit';
+import { blockAt, isInputFixed, isLocked, lockedCount, moveBlock, pruneLocks, targetStates, toggleLock } from '../model/edit';
 
 interface Entry {
+  id: string;
+  pos: SlotPos;
   top: string;
   bottom: string;
   subjectId?: string;
   meeting?: boolean;
+  locked?: boolean;
 }
 
 type View = 'overview' | 'classes' | 'teacher' | 'class';
+type Sel = { id: string; pos: SlotPos } | null;
 
 /** 授業・会議の配置から、教員別とクラス別のコマの中身を作る。 */
 function useIndex(data: SchoolData) {
@@ -25,7 +32,8 @@ function useIndex(data: SchoolData) {
       if (v) v.push(e);
       else m.set(k, [e]);
     };
-    const placements = data.timetable?.placements ?? {};
+    const tt = data.timetable;
+    const placements = tt?.placements ?? {};
     const sub = new Map(data.subjects.map((s) => [s.id, s]));
     const tName = new Map(data.teachers.map((t) => [t.id, t.name]));
     for (const l of data.lessons) {
@@ -33,33 +41,98 @@ function useIndex(data: SchoolData) {
       const cls = l.code || classesLabel(l.classIds, data);
       for (const p of placements[l.id] ?? []) {
         const k = `${p.day}-${p.period}`;
-        for (const t of l.teacherIds) push(byTeacher, `${t}|${k}`, { top: cls, bottom: short, subjectId: l.subjectId });
-        for (const c of l.classIds) push(byClass, `${c}|${k}`, { top: short, bottom: l.teacherIds.length > 3 ? `教員${l.teacherIds.length}名` : l.teacherIds.map((t) => tName.get(t) ?? '').join('・'), subjectId: l.subjectId });
+        const locked = isLocked(tt, l.id, p) || isInputFixed(data, l.id, p);
+        for (const t of l.teacherIds) push(byTeacher, `${t}|${k}`, { id: l.id, pos: p, locked, top: cls, bottom: short, subjectId: l.subjectId });
+        for (const c of l.classIds) push(byClass, `${c}|${k}`, { id: l.id, pos: p, locked, top: short, bottom: l.teacherIds.length > 3 ? `教員${l.teacherIds.length}名` : l.teacherIds.map((t) => tName.get(t) ?? '').join('・'), subjectId: l.subjectId });
       }
     }
     for (const m of data.meetings) {
       for (const p of placements[m.id] ?? []) {
-        for (const t of m.teacherIds) push(byTeacher, `${t}|${p.day}-${p.period}`, { top: '', bottom: m.short || m.name, meeting: true });
+        const locked = isLocked(tt, m.id, p) || isInputFixed(data, m.id, p);
+        for (const t of m.teacherIds) push(byTeacher, `${t}|${p.day}-${p.period}`, { id: m.id, pos: p, locked, top: '', bottom: m.short || m.name, meeting: true });
       }
     }
     return { byTeacher, byClass };
   }, [data]);
 }
 
-function Cell({ entries, data, off, dayStart }: { entries?: Entry[]; data: SchoolData; off?: boolean; dayStart?: boolean }) {
-  const ds = dayStart ? 'day-start' : '';
-  if (!entries || entries.length === 0) return <td className={`tt-cell ${off ? 'off' : ''} ${ds}`} />;
-  const clash = entries.length > 1;
-  const e = entries[0];
+const TARGET_TITLE: Record<TargetState, string> = {
+  ok: 'ここへ動かせます',
+  swap: 'ここのコマと入れ替えます',
+  bad: 'ここへ動かすと重なりができます',
+  none: 'ここへは動かせません',
+};
+
+interface CellProps {
+  entries?: Entry[];
+  data: SchoolData;
+  off?: boolean;
+  dayStart?: boolean;
+  pos: SlotPos;
+  /** この行が選んだ授業に関わるとき、動かした先の見込み。 */
+  target?: TargetState;
+  selected?: boolean;
+  onPick: (e: Entry | undefined, pos: SlotPos, target?: TargetState) => void;
+  onDragFrom: (e: Entry) => void;
+  onDropTo: (pos: SlotPos) => void;
+}
+
+function Cell({ entries, data, off, dayStart, pos, target, selected, onPick, onDragFrom, onDropTo }: CellProps) {
+  const filled = !!entries && entries.length > 0;
+  const clash = filled && entries.length > 1;
+  const e = filled ? entries[0] : undefined;
+  const cls = ['tt-cell', off ? 'off' : '', dayStart ? 'day-start' : '', filled ? 'filled' : '', clash ? 'clash' : '', e?.meeting ? 'meeting' : '', e?.subjectId && !clash ? 'chipcell' : '', e?.locked ? 'locked' : '', selected ? 'selected' : '', target ? `target-${target}` : '']
+    .filter(Boolean)
+    .join(' ');
+  const interactive = filled || (target && target !== 'none');
+  const title = [filled ? entries.map((x) => `${x.top} ${x.bottom}`).join(' / ') : '', e?.locked ? '（固定）' : '', target ? TARGET_TITLE[target] : ''].filter(Boolean).join(' ');
   return (
-    <td className={`tt-cell filled ${clash ? 'clash' : ''} ${e.meeting ? 'meeting' : ''} ${e.subjectId && !clash ? 'chipcell' : ''} ${ds}`} style={clash || e.meeting ? undefined : chipStyle(subjectHue(data, e.subjectId))} title={entries.map((x) => `${x.top} ${x.bottom}`).join(' / ')}>
-      <div className="tt-top">{clash ? entries.map((x) => x.top).join('/') : e.top}</div>
-      <div className="tt-bottom">{clash ? entries.map((x) => x.bottom).join('/') : e.bottom}</div>
+    <td
+      className={cls}
+      style={!filled || clash || e?.meeting ? undefined : chipStyle(subjectHue(data, e?.subjectId))}
+      title={title || undefined}
+      tabIndex={interactive ? 0 : undefined}
+      draggable={filled && !e?.locked}
+      onClick={() => onPick(e, pos, target)}
+      onKeyDown={(ev) => {
+        if (ev.key === 'Enter' || ev.key === ' ') {
+          ev.preventDefault();
+          onPick(e, pos, target);
+        }
+      }}
+      onDragStart={(ev) => {
+        if (!e) return;
+        ev.dataTransfer.effectAllowed = 'move';
+        ev.dataTransfer.setData('text/plain', e.id);
+        onDragFrom(e);
+      }}
+      onDragOver={(ev) => {
+        if (target && target !== 'none') ev.preventDefault();
+      }}
+      onDrop={(ev) => {
+        ev.preventDefault();
+        onDropTo(pos);
+      }}
+    >
+      {filled && (
+        <>
+          <div className="tt-top">{clash ? entries.map((x) => x.top).join('/') : e!.top}</div>
+          <div className="tt-bottom">{clash ? entries.map((x) => x.bottom).join('/') : e!.bottom}</div>
+        </>
+      )}
     </td>
   );
 }
 
-export function TimetableTab({ data }: { data: SchoolData }) {
+/** 授業・会議の名前（例：国語（1-1）、会議「運営委員会」）。 */
+function activityName(data: SchoolData, id: string): string {
+  const l = data.lessons.find((x) => x.id === id);
+  if (l) return `${data.subjects.find((s) => s.id === l.subjectId)?.name ?? '?'}（${classesLabel(l.classIds, data)}）`;
+  const m = data.meetings.find((x) => x.id === id);
+  return m ? `会議「${m.name}」` : '?';
+}
+
+export function TimetableTab({ data, update }: { data: SchoolData; update: Update }) {
   const [view, setView] = useState<View>('overview');
   const [dense, setDense] = useState(false);
   const [teacherId, setTeacherId] = useState(data.teachers[0]?.id ?? '');
@@ -68,6 +141,136 @@ export function TimetableTab({ data }: { data: SchoolData }) {
   const s = data.settings;
   const conflicts = useMemo(() => (data.timetable ? findConflicts(data, data.timetable.placements) : []), [data]);
   const softList = useMemo(() => (data.timetable ? findSoftViolations(data, data.timetable.placements).list : []), [data]);
+
+  // ---- 手直し ----
+  const [sel, setSel] = useState<Sel>(null);
+  const [past, setPast] = useState<Timetable[]>([]);
+  const [future, setFuture] = useState<Timetable[]>([]);
+  const [notice, setNotice] = useState<{ text: string; bad?: boolean } | null>(null);
+  const tt = data.timetable;
+  // 選んだかたまりがまだあるか（作り直しなどで消えたら選択を外す）
+  const selBlock = useMemo(() => (sel && tt ? blockAt(data, tt.placements, sel.id, sel.pos) : []), [sel, tt, data]);
+  const states = useMemo(() => (sel && tt && selBlock.length ? targetStates(data, tt, sel.id, selBlock[0]) : new Map<string, TargetState>()), [sel, tt, data, selBlock]);
+  const selRes = useMemo(() => {
+    if (!sel) return null;
+    const l = data.lessons.find((x) => x.id === sel.id);
+    const m = data.meetings.find((x) => x.id === sel.id);
+    return { teachers: new Set(l?.teacherIds ?? m?.teacherIds ?? []), classes: new Set(l?.classIds ?? []) };
+  }, [sel, data]);
+  useEffect(() => {
+    if (sel && selBlock.length === 0) setSel(null);
+  }, [sel, selBlock]);
+
+  const commit = useCallback(
+    (next: Timetable, text: string, bad?: boolean) => {
+      if (!tt) return;
+      const pruned = pruneLocks(next);
+      const conflictsNow = findConflicts(data, pruned.placements).length;
+      const final: Timetable = { ...pruned, conflicts: conflictsNow, softPenalty: findSoftViolations(data, pruned.placements).total };
+      setPast((h) => [...h.slice(-49), tt]);
+      setFuture([]);
+      update((d) => ({ ...d, timetable: final }));
+      setNotice({ text, bad });
+    },
+    [tt, data, update],
+  );
+  const undo = useCallback(() => {
+    if (!tt || past.length === 0) return;
+    const prev = past[past.length - 1];
+    setPast(past.slice(0, -1));
+    setFuture((f) => [tt, ...f]);
+    update((d) => ({ ...d, timetable: prev }));
+    setSel(null);
+    setNotice({ text: '1つ前に戻しました。' });
+  }, [tt, past, update]);
+  const redo = useCallback(() => {
+    if (!tt || future.length === 0) return;
+    const nxt = future[0];
+    setFuture(future.slice(1));
+    setPast((h) => [...h, tt]);
+    update((d) => ({ ...d, timetable: nxt }));
+    setSel(null);
+    setNotice({ text: 'やり直しました。' });
+  }, [tt, future, update]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        undo();
+      } else if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))) {
+        e.preventDefault();
+        redo();
+      } else if (e.key === 'Escape') setSel(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [undo, redo]);
+
+  const where = (ps: SlotPos[]) => ps.map((p) => slotLabel(s.days, p.day, p.period)).join('・');
+  const moveTo = (pos: SlotPos) => {
+    if (!sel || !tt) return;
+    const from = selBlock[0];
+    const r = moveBlock(data, tt, sel.id, from, pos);
+    if (r.error) {
+      setNotice({ text: r.error, bad: true });
+      return;
+    }
+    if (r.moved.length === 0) {
+      setSel(null);
+      return;
+    }
+    const before = findConflicts(data, tt.placements).length;
+    const after = findConflicts(data, r.placements).length;
+    // 手で動かしたコマは固定する（部分的に作り直しても残る）
+    const locked = { ...(tt.locked ?? {}) };
+    locked[sel.id] = [...(locked[sel.id] ?? []).filter((p) => !selBlock.some((b) => b.day === p.day && b.period === p.period)), ...r.to];
+    let text = `${activityName(data, sel.id)}を${where(selBlock)}から${where(r.to)}へ動かし、固定しました。`;
+    if (r.swapped) text += `${activityName(data, r.swapped.id)}は${where(r.swapped.to)}へ移りました。`;
+    if (after > before) text += `重なりが${after - before}か所増えました（赤い太枠）。`;
+    else if (after < before) text += `重なりが${before - after}か所減りました。`;
+    commit({ ...tt, placements: r.placements, locked }, text, after > before);
+    setSel(null);
+  };
+  const isRelevant = (kind: 'teacher' | 'class', id: string) => !!selRes && (kind === 'teacher' ? selRes.teachers.has(id) : selRes.classes.has(id));
+  const pick = (kind: 'teacher' | 'class', rowId: string) => (e: Entry | undefined, pos: SlotPos, target?: TargetState) => {
+    if (sel && isRelevant(kind, rowId)) {
+      if (e && e.id === sel.id && selBlock.some((b) => b.day === pos.day && b.period === pos.period)) {
+        setSel(null);
+        return;
+      }
+      if (target && target !== 'none') {
+        moveTo(pos);
+        return;
+      }
+    }
+    if (e) {
+      setSel({ id: e.id, pos });
+      setNotice(null);
+    } else setSel(null);
+  };
+  const cellProps = (kind: 'teacher' | 'class', rowId: string, pos: SlotPos) => {
+    const k = `${pos.day}-${pos.period}`;
+    const rel = isRelevant(kind, rowId);
+    const selected = rel && !!sel && selBlock.some((b) => b.day === pos.day && b.period === pos.period);
+    return {
+      pos,
+      selected,
+      target: rel && !selected ? states.get(k) : undefined,
+      onPick: pick(kind, rowId),
+      onDragFrom: (e: Entry) => {
+        setSel({ id: e.id, pos });
+        setNotice(null);
+      },
+      onDropTo: (to: SlotPos) => {
+        if (rel) moveTo(to);
+      },
+    };
+  };
+  const selLocked = !!sel && !!tt && selBlock.length > 0 && selBlock.every((p) => isLocked(tt, sel.id, p));
+  const selInputFixed = !!sel && selBlock.some((p) => isInputFixed(data, sel.id, p));
+  const nLocked = lockedCount(tt);
 
   if (!data.timetable) return <p className="empty">まだ時間割がありません。「自動作成」タブで作ってください。</p>;
 
@@ -130,6 +333,38 @@ export function TimetableTab({ data }: { data: SchoolData }) {
         )}
         <button type="button" onClick={() => window.print()}>
           印刷
+        </button>
+      </div>
+
+      <div className={`edit-bar no-print ${sel ? 'active' : ''}`} role="status">
+        {sel ? (
+          <>
+            <span className="edit-msg">
+              <strong>{activityName(data, sel.id)}</strong>（{where(selBlock)}）を選んでいます。{selInputFixed ? '授業・会議の画面で固定したコマなので、ここでは動かせません。' : selLocked ? '固定しているので、動かすには固定を外してください。' : '動かしたい先のコマをクリックするか、ドラッグしてください。緑の枠はそのまま動かせる場所、青の枠は入れ替えになる場所です。薄いコマへ動かすと重なりができます。'}
+            </span>
+            {!selInputFixed && (
+              <button type="button" onClick={() => tt && commit(toggleLock(data, tt, sel.id, selBlock[0]), selLocked ? `${activityName(data, sel.id)}（${where(selBlock)}）の固定を外しました。` : `${activityName(data, sel.id)}（${where(selBlock)}）を固定しました。`)}>
+                {selLocked ? '固定を外す' : '固定する'}
+              </button>
+            )}
+            <button type="button" onClick={() => setSel(null)}>
+              選ぶのをやめる
+            </button>
+          </>
+        ) : (
+          <span className={`edit-msg ${notice?.bad ? 'bad' : ''}`}>{notice ? notice.text : 'コマをクリックすると、動かしたり固定したりできます。手で動かしたコマは自動で固定され、作り直しても残せます。'}</span>
+        )}
+        <span className="spacer" />
+        {nLocked > 0 && !sel && (
+          <button type="button" onClick={() => tt && commit({ ...tt, locked: {} }, `固定していた${nLocked}コマをすべて外しました。`)}>
+            固定をすべて外す（{nLocked}）
+          </button>
+        )}
+        <button type="button" onClick={undo} disabled={past.length === 0} title="元に戻す（Ctrl+Z）">
+          元に戻す
+        </button>
+        <button type="button" onClick={redo} disabled={future.length === 0} title="やり直す（Ctrl+Y）">
+          やり直す
         </button>
       </div>
 
@@ -201,8 +436,8 @@ export function TimetableTab({ data }: { data: SchoolData }) {
                     )}
                     <th className="name-col">{t.name}</th>
                     <td className="count-col">{count}</td>
-                    {slotKeys.map(({ p, k }) => (
-                      <Cell key={k} dayStart={p === 0} entries={idx.byTeacher.get(`${t.id}|${k}`)} data={data} off={offSet.get(t.id)?.has(k)} />
+                    {slotKeys.map(({ d, p, k }) => (
+                      <Cell key={k} dayStart={p === 0} entries={idx.byTeacher.get(`${t.id}|${k}`)} data={data} off={offSet.get(t.id)?.has(k)} {...cellProps('teacher', t.id, { day: d, period: p })} />
                     ))}
                   </tr>
                 );
@@ -238,8 +473,8 @@ export function TimetableTab({ data }: { data: SchoolData }) {
               {sortedClasses.map((c, i) => (
                 <tr key={c.id} className={i > 0 && (sortedClasses[i - 1].grade !== c.grade || sortedClasses[i - 1].kind !== c.kind) ? 'group-start' : ''}>
                   <th className="name-col">{c.name}</th>
-                  {slotKeys.map(({ p, k }) => (
-                    <Cell key={k} dayStart={p === 0} entries={idx.byClass.get(`${c.id}|${k}`)} data={data} />
+                  {slotKeys.map(({ d, p, k }) => (
+                    <Cell key={k} dayStart={p === 0} entries={idx.byClass.get(`${c.id}|${k}`)} data={data} {...cellProps('class', c.id, { day: d, period: p })} />
                   ))}
                 </tr>
               ))}
@@ -266,9 +501,9 @@ export function TimetableTab({ data }: { data: SchoolData }) {
                   if (p >= s.periodsPerDay[d]) return <td key={d} className="tt-cell none" />;
                   const k = `${d}-${p}`;
                   return view === 'teacher' ? (
-                    <Cell key={d} entries={idx.byTeacher.get(`${teacherId}|${k}`)} data={data} off={offSet.get(teacherId)?.has(k)} />
+                    <Cell key={d} entries={idx.byTeacher.get(`${teacherId}|${k}`)} data={data} off={offSet.get(teacherId)?.has(k)} {...cellProps('teacher', teacherId, { day: d, period: p })} />
                   ) : (
-                    <Cell key={d} entries={idx.byClass.get(`${classId}|${k}`)} data={data} />
+                    <Cell key={d} entries={idx.byClass.get(`${classId}|${k}`)} data={data} {...cellProps('class', classId, { day: d, period: p })} />
                   );
                 })}
               </tr>
@@ -276,7 +511,7 @@ export function TimetableTab({ data }: { data: SchoolData }) {
           </tbody>
         </table>
       )}
-      <p className="hint no-print">斜線のコマは勤務時間外です。赤い太枠のコマは、同じ時限に2つ以上入っているところです。</p>
+      <p className="hint no-print">斜線のコマは勤務時間外です。赤い太枠のコマは、同じ時限に2つ以上入っているところです。右上に三角の印があるコマは固定しています。</p>
     </div>
   );
 }

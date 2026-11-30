@@ -125,6 +125,8 @@ export interface Timetable {
   conflicts: number;
   /** できれば守る条件の違反の重み付き合計。 */
   softPenalty?: number;
+  /** 手直しで固定したコマ。部分的に作り直すとき、ここは動かさない。 */
+  locked?: Record<string, SlotPos[]>;
 }
 
 export interface SchoolData {
