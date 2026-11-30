@@ -12,6 +12,8 @@ export interface CellEntry {
   bottom: string;
   /** 授業の教科（色分けに使う）。会議にはない。 */
   subjectId?: string;
+  /** 教科の略称が上段・下段のどちらにあるか（教科の札として囲んで表示する）。 */
+  subjectAt?: 'top' | 'bottom';
   meeting?: boolean;
   /** 動かせないコマ（授業・会議の画面で固定したか、時間割の画面で固定した）。 */
   locked?: boolean;
@@ -55,8 +57,8 @@ export function buildCellIndex(data: SchoolData): CellIndex {
     const who = teachersText(data, l.teacherIds);
     for (const p of placements[l.id] ?? []) {
       const locked = isLocked(l.id, l.fixed, p);
-      for (const t of l.teacherIds) push(byTeacher, cellKey(t, p), { id: l.id, pos: p, locked, top: cls, bottom: short, subjectId: l.subjectId });
-      for (const c of l.classIds) push(byClass, cellKey(c, p), { id: l.id, pos: p, locked, top: short, bottom: who, subjectId: l.subjectId });
+      for (const t of l.teacherIds) push(byTeacher, cellKey(t, p), { id: l.id, pos: p, locked, top: cls, bottom: short, subjectId: l.subjectId, subjectAt: 'bottom' });
+      for (const c of l.classIds) push(byClass, cellKey(c, p), { id: l.id, pos: p, locked, top: short, bottom: who, subjectId: l.subjectId, subjectAt: 'top' });
     }
   }
   for (const m of data.meetings) {
