@@ -61,7 +61,7 @@ export const CHANGELOG: Release[] = [
 ];
 
 export const LICENSE_NAME = 'MIT License';
-export const COPYRIGHT = 'Copyright (c) 2026 Okarin-netizen';
+export const COPYRIGHT = 'Copyright (c) 2026 技術科　岡田';
 export const LICENSE_TEXT = `${LICENSE_NAME}
 
 ${COPYRIGHT}
