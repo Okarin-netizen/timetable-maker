@@ -1253,6 +1253,24 @@ select.subject-select {
   line-height: 1.2;
   white-space: nowrap;
 }
+/* 全体表・クラス一覧は、どのコマも同じ幅にそろえる。入りきらない文字は「…」にして、全文はコマに重ねると出る */
+.tt-table.overview {
+  --cw: 52px;
+}
+.tt-table.overview.classes {
+  --cw: 64px;
+}
+.tt-table.overview .period-head,
+.tt-table.overview .tt-cell {
+  width: var(--cw);
+  min-width: var(--cw);
+  max-width: var(--cw);
+}
+.tt-table.overview .tt-cell > div {
+  width: calc(var(--cw) - 2px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .tt-cell.chipcell {
   background: var(--paper);
   color: var(--ink);
@@ -1438,6 +1456,15 @@ select.subject-select {
   .tt-cell {
     line-height: 1;
     padding: 0;
+  }
+  .tt-table.overview .period-head,
+  .tt-table.overview .tt-cell {
+    width: auto;
+    min-width: 0;
+    max-width: none;
+  }
+  .tt-table.overview .tt-cell > div {
+    width: auto;
   }
   .tt-table .name-col,
   .tt-table .count-col,
