@@ -1,7 +1,9 @@
-import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import { viteSingleFile } from 'vite-plugin-singlefile';
 
-// https://vite.dev/config/
+// 1つのHTMLファイルにまとめて出力する。インストール不要で、ダブルクリックでブラウザから開ける。
 export default defineConfig({
-  plugins: [react()],
-})
+  base: './',
+  plugins: [react(), viteSingleFile()],
+});

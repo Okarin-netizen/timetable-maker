@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { SchoolData } from '../model/types';
 import { validate } from '../model/validate';
 import type { ConflictInfo, SolveProgress, SolveResult } from '../solver/solver';
+import SolverWorker from '../solver/worker?worker&inline';
 import type { TabProps } from './common';
 import { classesLabel } from './labels';
 
@@ -34,7 +35,7 @@ export function GenerateTab({ data, update, onShow }: TabProps & { onShow: () =>
 
   const run = () => {
     worker.current?.terminate();
-    const w = new Worker(new URL('../solver/worker.ts', import.meta.url), { type: 'module' });
+    const w: Worker = new SolverWorker();
     worker.current = w;
     setState({ phase: 'running' });
     w.onmessage = (e) => {

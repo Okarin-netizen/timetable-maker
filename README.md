@@ -23,8 +23,10 @@
 npm install
 npm run dev     # http://localhost:5173 で開く
 npm test        # 自動作成と点検のテスト
-npm run build   # dist/ に公開用のファイルを作る
+npm run build   # dist/index.html に1つのHTMLファイルとしてまとめる
 ```
+
+`npm run build` でできる `dist/index.html` は、そのままダブルクリックすればEdgeやChromeで動きます（インストール不要）。
 
 画面右上の「サンプル・新規…」から、40クラス・教員80名のサンプルを読み込んで試せます。サンプルの氏名は仮のものです。
 
