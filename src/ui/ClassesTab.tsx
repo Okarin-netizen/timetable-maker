@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import type { ClassGroup, ClassKind } from '../model/types';
 import { newId } from '../model/defaults';
 import type { TabProps } from './common';
+import { PastePanel } from './PastePanel';
 import { classHours, totalSlots } from './common';
 
 export function ClassesTab({ data, update }: TabProps) {
@@ -20,6 +22,7 @@ export function ClassesTab({ data, update }: TabProps) {
     const n = data.classes.filter((c) => c.grade === grade && c.kind === 'regular').length + 1;
     update((d) => ({ ...d, classes: [...d.classes, { id: newId('c'), grade, name: `${grade}-${n}`, kind: 'regular' }] }));
   };
+  const [pasting, setPasting] = useState(false);
   const grades = [...new Set(data.classes.map((c) => c.grade))].sort();
   const maxGrade = data.settings.schoolType === 'elementary' ? 6 : 3;
 
@@ -36,8 +39,12 @@ export function ClassesTab({ data, update }: TabProps) {
           <button type="button" onClick={() => update((d) => ({ ...d, classes: [...d.classes, { id: newId('c'), grade: 1, name: '特支', kind: 'special' }] }))}>
             ＋特別支援学級
           </button>
+          <button type="button" onClick={() => setPasting(!pasting)} aria-expanded={pasting}>
+            Excelから貼り付け
+          </button>
         </div>
       </div>
+      {pasting && <PastePanel kind="classes" data={data} update={update} onClose={() => setPasting(false)} />}
       <table className="grid-table">
         <thead>
           <tr>

@@ -4,6 +4,7 @@ import { findConflicts } from '../solver/solver';
 import { SoftReport, describeConflict } from './GenerateTab';
 import { findSoftViolations } from '../solver/soft';
 import { classesLabel, slotLabel } from './labels';
+import { downloadTimetableXlsx } from '../export/timetableXlsx';
 import { chipStyle, subjectHue } from './colors';
 import type { Update } from './common';
 import type { TargetState } from '../model/edit';
@@ -135,6 +136,7 @@ function activityName(data: SchoolData, id: string): string {
 export function TimetableTab({ data, update }: { data: SchoolData; update: Update }) {
   const [view, setView] = useState<View>('overview');
   const [dense, setDense] = useState(false);
+  const [fitOne, setFitOne] = useState(true);
   const [teacherId, setTeacherId] = useState(data.teachers[0]?.id ?? '');
   const [classId, setClassId] = useState(data.classes[0]?.id ?? '');
   const idx = useIndex(data);
@@ -331,6 +333,15 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
             行を詰めて表示
           </label>
         )}
+        {(view === 'overview' || view === 'classes') && (
+          <label className="inline" title="印刷するとき、表をA3横の用紙1枚に収めます。外すと、字を大きくして2枚以上に分けます">
+            <input type="checkbox" checked={fitOne} onChange={(e) => setFitOne(e.target.checked)} />
+            印刷をA3の1枚に収める
+          </label>
+        )}
+        <button type="button" onClick={() => downloadTimetableXlsx(data)} title="全体表・クラス一覧・教員別・クラス別の4枚のシートを書き出します">
+          Excelに書き出す
+        </button>
         <button type="button" onClick={() => window.print()}>
           印刷
         </button>
@@ -398,7 +409,7 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
       </div>
 
       {view === 'overview' && (
-        <div className={`tt-scroll ${dense ? 'dense' : ''}`}>
+        <div className={`tt-scroll ${dense ? 'dense' : ''} ${fitOne ? 'fit-one' : ''}`} style={{ '--rows': data.teachers.length } as React.CSSProperties}>
           <table className="tt-table overview">
             <thead>
               <tr>
@@ -448,7 +459,7 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
       )}
 
       {view === 'classes' && (
-        <div className={`tt-scroll ${dense ? 'dense' : ''}`}>
+        <div className={`tt-scroll ${dense ? 'dense' : ''} ${fitOne ? 'fit-one' : ''}`} style={{ '--rows': data.classes.length } as React.CSSProperties}>
           <table className="tt-table overview classes">
             <thead>
               <tr>

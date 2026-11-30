@@ -51,6 +51,8 @@ export function downloadJson(data: SchoolData) {
   const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
   a.href = url;
   a.download = `${data.settings.schoolName || '時間割'}_${stamp}.json`;
+  document.body.appendChild(a);
   a.click();
+  a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

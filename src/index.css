@@ -1723,3 +1723,116 @@ select.room-select {
     opacity: 1;
   }
 }
+
+/* ---------- Excel から貼り付け ---------- */
+.paste-panel {
+  box-shadow: inset 4px 0 0 var(--yellow), 0 1px 0 var(--line);
+}
+.paste-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.paste-head h2 {
+  margin: 0;
+}
+.paste-cols {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+.paste-col {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 2px 8px 2px 2px;
+  background: var(--panel);
+}
+.paste-col b {
+  background: var(--board);
+  color: var(--chalk);
+  border-radius: 3px;
+  padding: 0 4px;
+  font-size: 12px;
+}
+.paste-area {
+  width: 100%;
+  font: inherit;
+  font-size: 13px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  tab-size: 12;
+  resize: vertical;
+}
+.paste-area:focus {
+  outline: 2px solid var(--link);
+  outline-offset: 1px;
+}
+.paste-preview {
+  max-height: 320px;
+  overflow: auto;
+  margin: 8px 0 12px;
+}
+.paste-msg {
+  font-size: 12.5px;
+  color: var(--ok);
+}
+tr.paste-bad > td {
+  background: var(--bad-soft);
+}
+tr.paste-bad .paste-msg {
+  color: var(--bad-ink);
+}
+
+/* ---------- A3横1枚に収める印刷 ---------- */
+@media print {
+  .tt-scroll.fit-one {
+    /* 用紙の高さから余白・題・見出しを引いた残りを、行の数で割る */
+    --row-h: calc(262mm / max(var(--rows), 1));
+    --fit-line: min(9px, calc(var(--row-h) * 0.44));
+  }
+  .tt-scroll.fit-one .tt-table {
+    table-layout: fixed;
+  }
+  .tt-scroll.fit-one .tt-table thead th {
+    font-size: 7px;
+    line-height: 1.1;
+    padding: 0;
+  }
+  .tt-scroll.fit-one .tt-table tbody tr {
+    height: var(--row-h);
+    break-inside: auto;
+  }
+  .tt-scroll.fit-one .tt-cell {
+    height: var(--row-h);
+    overflow: hidden;
+  }
+  .tt-scroll.fit-one .tt-top,
+  .tt-scroll.fit-one .tt-bottom {
+    font-size: var(--fit-line);
+    line-height: 1;
+  }
+  .tt-scroll.fit-one .tt-table .name-col,
+  .tt-scroll.fit-one .tt-table .count-col,
+  .tt-scroll.fit-one .tt-table .group-col {
+    font-size: min(8px, calc(var(--row-h) * 0.6));
+    line-height: 1;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+  .tt-scroll.fit-one .tt-table .group-col {
+    width: 12px;
+  }
+  .tt-scroll.fit-one .tt-table .name-col {
+    width: 52px;
+  }
+  .tt-scroll.fit-one .tt-table .count-col {
+    width: 18px;
+  }
+}

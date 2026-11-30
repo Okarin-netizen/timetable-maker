@@ -6,10 +6,12 @@ import { SlotPicker } from './SlotPicker';
 import { LoadMeter, MiniWeek } from './MiniWeek';
 import { chipStyle, subjectHue } from './colors';
 import type { TabProps } from './common';
+import { PastePanel } from './PastePanel';
 import { teacherLoads, totalSlots } from './common';
 
 export function TeachersTab({ data, update }: TabProps) {
   const [openId, setOpenId] = useState<string | null>(null);
+  const [pasting, setPasting] = useState(false);
   const loads = teacherLoads(data);
   const slots = totalSlots(data);
   const groups = [...new Set(data.teachers.map((t) => t.group).filter(Boolean))];
@@ -58,10 +60,14 @@ export function TeachersTab({ data, update }: TabProps) {
         <button type="button" onClick={sortTeachers} title="学年団の今の並びを保ったまま、学年団の中を教科順に並べ替えます">
           学年団・教科順に並べる
         </button>
+        <button type="button" onClick={() => setPasting(!pasting)} aria-expanded={pasting}>
+          Excelから貼り付け
+        </button>
         <button type="button" className="primary" onClick={add}>
           ＋教員を追加
         </button>
       </div>
+      {pasting && <PastePanel kind="teachers" data={data} update={update} onClose={() => setPasting(false)} />}
       <datalist id="groups">
         {groups.map((g) => (
           <option key={g} value={g} />
