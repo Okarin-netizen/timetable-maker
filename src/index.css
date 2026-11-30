@@ -375,6 +375,7 @@ main {
 }
 .toolbar .hint {
   flex: 1;
+  max-width: none;
   min-width: 280px;
   margin: 0;
 }
@@ -1133,6 +1134,8 @@ select.subject-select {
 }
 .tt-table .group-col {
   writing-mode: vertical-rl;
+  text-orientation: upright;
+  text-combine-upright: digits 2;
   background: var(--ground);
   padding: 8px 2px;
   font-size: 12px;
@@ -1191,8 +1194,8 @@ select.subject-select {
 }
 .tt-cell.clash {
   background: var(--bad-soft);
-  outline: 2px solid var(--bad);
-  outline-offset: -2px;
+  outline: 3px solid var(--bad);
+  outline-offset: -3px;
   color: var(--bad);
 }
 .tt-top {
@@ -1227,9 +1230,21 @@ select.subject-select {
   font-weight: 700;
 }
 .tt-table.single .tt-bottom {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 400;
   white-space: normal;
+  color: var(--ink);
+}
+.tt-table.classes .tt-cell {
+  padding: 0 4px;
+}
+.tt-table.classes .tt-bottom {
+  font-size: 11px;
+  font-weight: 400;
+}
+.tt-table.classes .tt-top {
+  font-weight: 700;
+  font-size: 12.5px;
 }
 
 /* ---------- 印刷（A3横） ---------- */
@@ -1503,4 +1518,8 @@ select.subject-select {
 }
 .lessons-main .multipick-btn {
   max-width: 300px;
+}
+.tt-table tbody .group-col {
+  vertical-align: top;
+  padding-top: 12px;
 }

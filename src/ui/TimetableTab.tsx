@@ -133,7 +133,7 @@ export function TimetableTab({ data }: { data: SchoolData }) {
 
       {conflicts.length > 0 && (
         <details className="issues error no-print">
-          <summary>必ず守る条件に反しているところが{conflicts.length}か所あります（赤いコマ）</summary>
+          <summary>必ず守る条件に反しているところが{conflicts.length}か所あります（赤い太枠のコマ）</summary>
           <ul>
             {conflicts.slice(0, 50).map((c, i) => (
               <li key={i}>{describeConflict(c, data)}</li>
@@ -207,7 +207,7 @@ export function TimetableTab({ data }: { data: SchoolData }) {
 
       {view === 'classes' && (
         <div className={`tt-scroll ${dense ? 'dense' : ''}`}>
-          <table className="tt-table overview">
+          <table className="tt-table overview classes">
             <thead>
               <tr>
                 <th rowSpan={2} className="name-col">
@@ -269,7 +269,7 @@ export function TimetableTab({ data }: { data: SchoolData }) {
           </tbody>
         </table>
       )}
-      <p className="hint no-print">斜線のコマは勤務時間外です。赤いコマは、同じ時限に2つ以上入っているところです。</p>
+      <p className="hint no-print">斜線のコマは勤務時間外です。赤い太枠のコマは、同じ時限に2つ以上入っているところです。</p>
     </div>
   );
 }
