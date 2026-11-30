@@ -49,9 +49,22 @@ export function MeetingsTab({ data, update }: TabProps) {
                   <input type="number" className="tiny" min={0} max={10} value={m.perWeek} onChange={(e) => set(m.id, { perWeek: Math.max(0, Number(e.target.value)), fixed: m.fixed.slice(0, Math.max(0, Number(e.target.value))) })} />
                 </td>
                 <td>
-                  <button type="button" className={`link ${openId === m.id ? 'active' : ''}`} onClick={() => setOpenId(openId === m.id ? null : m.id)}>
-                    {m.fixed.length ? `固定：${fixedSummary(data.settings, m.fixed)}` : '自動で探す'}
-                  </button>
+                  <span className="toggle" role="group" aria-label="時間の決め方">
+                    <button
+                      type="button"
+                      className={m.fixed.length === 0 && openId !== m.id ? 'on' : ''}
+                      onClick={() => {
+                        set(m.id, { fixed: [] });
+                        setOpenId(null);
+                      }}
+                    >
+                      自動で探す
+                    </button>
+                    <button type="button" className={m.fixed.length > 0 || openId === m.id ? 'on' : ''} onClick={() => setOpenId(openId === m.id ? null : m.id)}>
+                      固定する
+                    </button>
+                  </span>
+                  {m.fixed.length > 0 && <span className="fixed-sum">{fixedSummary(data.settings, m.fixed)}</span>}
                 </td>
                 <td>
                   <button type="button" className="del" onClick={() => update((d) => ({ ...d, meetings: d.meetings.filter((x) => x.id !== m.id) }))} aria-label="削除" title="削除">

@@ -380,27 +380,37 @@ button.link.danger {
   color: var(--bad);
 }
 button.icon {
-  border: 0;
+  border: 1px solid transparent;
   background: none;
-  padding: 0 3px;
-  font-size: 9px;
+  width: 26px;
+  height: 22px;
+  padding: 0;
+  font-size: 11px;
   color: var(--ink-2);
   line-height: 1;
+  border-radius: 4px;
+}
+button.icon:hover:not(:disabled) {
+  background: var(--ground);
+  border-color: var(--line);
+}
+.order-btns {
+  display: inline-flex;
+  flex-direction: column;
+}
+.grid-table td.order {
+  padding-top: 1px;
+  padding-bottom: 1px;
 }
 button.del {
   border: 0;
   background: none;
-  width: 26px;
-  height: 26px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   border-radius: 50%;
-  color: var(--ink-2);
-  font-size: 16px;
-  opacity: 0;
-}
-tr:hover button.del,
-button.del:focus-visible {
-  opacity: 1;
+  color: #8a9590;
+  font-size: 18px;
 }
 button.del:hover {
   background: var(--bad-soft);
@@ -514,9 +524,8 @@ select.subject-select {
   color: hsl(var(--h, 0) 60% 26%);
   box-shadow: inset 0 -2px 0 hsl(var(--h, 0) 50% 78%);
 }
-.day-del {
-  font-size: 12px;
-  color: var(--ink-2) !important;
+.day-col .day-del {
+  align-self: center;
 }
 
 /* ---------- 一覧表（表計算のように） ---------- */
@@ -602,7 +611,9 @@ select.subject-select {
 }
 .grid-table td input.note {
   min-width: 120px;
-  color: var(--ink-2);
+}
+.grid-table td input::placeholder {
+  color: #b9c1bd;
 }
 .grid-table td input.tag-input {
   background: var(--ground);
@@ -993,7 +1004,7 @@ select.subject-select {
 .tt-table {
   border-collapse: collapse;
   background: var(--paper);
-  font-size: 11px;
+  font-size: 12px;
 }
 .tt-table th,
 .tt-table td {
@@ -1023,8 +1034,8 @@ select.subject-select {
   letter-spacing: 0.2em;
 }
 .tt-table .period-head {
-  width: 36px;
-  min-width: 36px;
+  width: 40px;
+  min-width: 40px;
 }
 .tt-table .day-start {
   border-left: 2px solid var(--rule);
@@ -1040,7 +1051,20 @@ select.subject-select {
   position: sticky;
   left: 0;
   z-index: 1;
-  min-width: 76px;
+  min-width: 80px;
+  font-size: 13px;
+}
+.tt-scroll.dense .tt-cell {
+  height: 28px;
+  line-height: 1.05;
+}
+.tt-scroll.dense .tt-top {
+  font-size: 10.5px;
+}
+.tt-scroll.dense .tt-bottom {
+  font-size: 11px;
+}
+.tt-scroll.dense .name-col {
   font-size: 12px;
 }
 .tt-table .group-col {
@@ -1081,16 +1105,16 @@ select.subject-select {
 .tt-cell {
   text-align: center;
   padding: 0 1px;
-  height: 34px;
+  height: 38px;
   line-height: 1.2;
   white-space: nowrap;
 }
 .tt-cell.chipcell {
   background: hsl(var(--h) 75% 93%);
-  color: hsl(var(--h) 55% 24%);
+  color: hsl(var(--h) 60% 20%);
 }
 .tt-cell.chipcell .tt-bottom {
-  color: hsl(var(--h) 65% 30%);
+  color: hsl(var(--h) 70% 23%);
 }
 .tt-cell.off {
   background: repeating-linear-gradient(135deg, #fff 0 4px, #e6e3dc 4px 6px);
@@ -1109,11 +1133,11 @@ select.subject-select {
   color: var(--bad);
 }
 .tt-top {
-  font-size: 10.5px;
+  font-size: 11.5px;
 }
 .tt-bottom {
   font-weight: 700;
-  font-size: 11.5px;
+  font-size: 12.5px;
 }
 .tt-table.single {
   font-size: 13px;
@@ -1207,4 +1231,188 @@ select.subject-select {
     width: auto;
     min-width: 0;
   }
+}
+
+/* ---------- 授業：クラスごとの画面 ---------- */
+.lessons-layout {
+  display: grid;
+  grid-template-columns: 236px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+@media (max-width: 1000px) {
+  .lessons-layout {
+    grid-template-columns: 1fr;
+  }
+}
+.class-picker {
+  background: var(--paper);
+  border-radius: 10px;
+  padding: 12px 14px 16px;
+  box-shadow: 0 1px 0 var(--line);
+  position: sticky;
+  top: 12px;
+  max-height: calc(100vh - 24px);
+  overflow: auto;
+}
+.cp-group {
+  margin-bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cp-group h3 {
+  font-size: 12.5px;
+  color: var(--board);
+  margin: 0;
+  padding-bottom: 3px;
+  border-bottom: 2px solid var(--board);
+}
+.cp-items {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.cp-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 6px;
+  font-size: 13px;
+  border-color: var(--line-2);
+}
+.cp-item.on {
+  background: var(--board);
+  border-color: var(--board);
+  color: var(--chalk);
+  font-weight: 700;
+}
+.cp-hours {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  border-radius: 8px;
+  padding: 0 5px;
+  background: #dff0e6;
+  color: var(--ok);
+}
+.cp-hours.warn {
+  background: #fff1cf;
+  color: var(--warn);
+}
+.cp-hours.bad {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+.cp-item.on .cp-hours {
+  background: var(--board-2);
+  color: var(--chalk);
+}
+.cp-all {
+  text-align: left;
+  font-size: 13px;
+}
+.cp-all.on {
+  background: var(--board);
+  color: var(--chalk);
+  border-color: var(--board);
+}
+.lessons-head {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  flex-wrap: wrap;
+  background: var(--paper);
+  border-radius: 10px;
+  padding: 14px 18px;
+  box-shadow: 0 1px 0 var(--line);
+  margin-bottom: 10px;
+}
+.lessons-head h3 {
+  font-size: 22px;
+  margin: 0;
+}
+.lessons-head .hint {
+  margin: 2px 0 0;
+}
+.week-strip {
+  flex: 1;
+  min-width: 260px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ws-cells {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+  height: 22px;
+}
+.ws-cells i {
+  display: block;
+  border-radius: 3px;
+  background: hsl(var(--h) 65% 62%);
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.12);
+}
+.ws-cells i.empty {
+  background: none;
+  border: 1.5px dashed var(--line);
+  box-shadow: none;
+}
+.ws-cells i.over {
+  outline: 2px solid var(--bad);
+  outline-offset: -2px;
+}
+.ws-num {
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.ws-num small {
+  font-size: 13px;
+  color: var(--ink-2);
+  font-weight: 400;
+}
+
+/* 会議の時間：自動／固定 */
+.toggle {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.toggle button {
+  border: 0;
+  border-radius: 0;
+  padding: 4px 12px;
+  font-size: 13px;
+}
+.toggle button.on {
+  background: var(--board);
+  color: var(--chalk);
+  font-weight: 700;
+}
+.fixed-sum {
+  margin-left: 8px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.grid-table > thead > tr > th {
+  white-space: nowrap;
+}
+.cp-name {
+  white-space: nowrap;
+}
+.cp-items {
+  grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
+}
+.lessons-layout {
+  grid-template-columns: 256px minmax(0, 1fr);
+}
+.lessons-main .grid-table .wide {
+  min-width: 140px;
+  width: auto;
+}
+.lessons-main .multipick-btn {
+  max-width: 300px;
 }

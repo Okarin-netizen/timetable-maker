@@ -60,6 +60,7 @@ function Cell({ entries, data, off, dayStart }: { entries?: Entry[]; data: Schoo
 
 export function TimetableTab({ data }: { data: SchoolData }) {
   const [view, setView] = useState<View>('overview');
+  const [dense, setDense] = useState(false);
   const [teacherId, setTeacherId] = useState(data.teachers[0]?.id ?? '');
   const [classId, setClassId] = useState(data.classes[0]?.id ?? '');
   const idx = useIndex(data);
@@ -119,6 +120,12 @@ export function TimetableTab({ data }: { data: SchoolData }) {
           </select>
         )}
         <span className="spacer" />
+        {(view === 'overview' || view === 'classes') && (
+          <label className="inline">
+            <input type="checkbox" checked={dense} onChange={(e) => setDense(e.target.checked)} />
+            行を詰めて表示
+          </label>
+        )}
         <button type="button" onClick={() => window.print()}>
           印刷
         </button>
@@ -149,7 +156,7 @@ export function TimetableTab({ data }: { data: SchoolData }) {
       </div>
 
       {view === 'overview' && (
-        <div className="tt-scroll">
+        <div className={`tt-scroll ${dense ? 'dense' : ''}`}>
           <table className="tt-table overview">
             <thead>
               <tr>
@@ -199,7 +206,7 @@ export function TimetableTab({ data }: { data: SchoolData }) {
       )}
 
       {view === 'classes' && (
-        <div className="tt-scroll">
+        <div className={`tt-scroll ${dense ? 'dense' : ''}`}>
           <table className="tt-table overview">
             <thead>
               <tr>

@@ -36,6 +36,14 @@ export function TeachersTab({ data, update }: TabProps) {
       classes: d.classes.map((c) => (c.homeroomTeacherId === t.id ? { ...c, homeroomTeacherId: undefined } : c)),
     }));
   };
+  const sortTeachers = () =>
+    update((d) => {
+      const groupOrder = [...new Set(d.teachers.map((t) => t.group))];
+      const subOrder = d.subjects.map((x) => x.id);
+      const subIdx = (t: Teacher) => (t.subjectIds.length ? subOrder.indexOf(t.subjectIds[0]) : 999);
+      const teachers = [...d.teachers].sort((a, b) => groupOrder.indexOf(a.group) - groupOrder.indexOf(b.group) || subIdx(a) - subIdx(b) || a.name.localeCompare(b.name, 'ja'));
+      return { ...d, teachers };
+    });
   const add = () => {
     const t: Teacher = { id: newId('t'), name: `教員${data.teachers.length + 1}`, group: groups[groups.length - 1] ?? '', subjectIds: [], unavailable: [] };
     update((d) => ({ ...d, teachers: [...d.teachers, t] }));
@@ -47,6 +55,9 @@ export function TeachersTab({ data, update }: TabProps) {
         <p className="hint">
           全体表はこの並び順で、「学年団」が変わるところに太線が入ります。勤務時間は「勤務」の欄を押して、授業に入れないコマを塗ってください。
         </p>
+        <button type="button" onClick={sortTeachers} title="学年団の今の並びを保ったまま、学年団の中を教科順に並べ替えます">
+          学年団・教科順に並べる
+        </button>
         <button type="button" className="primary" onClick={add}>
           ＋教員を追加
         </button>
@@ -66,7 +77,7 @@ export function TeachersTab({ data, update }: TabProps) {
             <th>担任</th>
             <th>担当コマ</th>
             <th>勤務</th>
-            <th>メモ</th>
+            <th>メモ（非常勤など）</th>
             <th></th>
           </tr>
         </thead>
@@ -78,13 +89,15 @@ export function TeachersTab({ data, update }: TabProps) {
             return (
               <Fragment key={t.id}>
                 <tr className={groupStart ? 'group-start' : ''}>
-                  <td className="num order">
-                    <button type="button" className="icon" onClick={() => move(i, -1)} aria-label="上へ" disabled={i === 0}>
-                      ▲
-                    </button>
-                    <button type="button" className="icon" onClick={() => move(i, 1)} aria-label="下へ" disabled={i === data.teachers.length - 1}>
-                      ▼
-                    </button>
+                  <td className="order">
+                    <span className="order-btns">
+                      <button type="button" className="icon" onClick={() => move(i, -1)} aria-label={`${t.name}を上へ`} disabled={i === 0}>
+                        ▲
+                      </button>
+                      <button type="button" className="icon" onClick={() => move(i, 1)} aria-label={`${t.name}を下へ`} disabled={i === data.teachers.length - 1}>
+                        ▼
+                      </button>
+                    </span>
                   </td>
                   <td>
                     <input className="name" value={t.name} onChange={(e) => set(t.id, { name: e.target.value })} />
@@ -120,7 +133,7 @@ export function TeachersTab({ data, update }: TabProps) {
                     </button>
                   </td>
                   <td>
-                    <input className="note" value={t.note ?? ''} onChange={(e) => set(t.id, { note: e.target.value })} placeholder="非常勤など" />
+                    <input className="note" value={t.note ?? ''} onChange={(e) => set(t.id, { note: e.target.value })} aria-label={`${t.name}のメモ`} />
                   </td>
                   <td>
                     <button type="button" className="del" onClick={() => remove(t)} aria-label={`${t.name}を削除`} title="削除">

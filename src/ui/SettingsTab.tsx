@@ -42,8 +42,8 @@ export function SettingsTab({ data, update }: TabProps) {
                   aria-label={`${d}曜の時限数`}
                 />
                 {s.days.length > 1 && (
-                  <button type="button" className="link day-del" onClick={() => setS({ days: s.days.filter((_, j) => j !== i), periodsPerDay: s.periodsPerDay.filter((_, j) => j !== i) })} aria-label={`${d}曜を削除`}>
-                    外す
+                  <button type="button" className="del day-del" onClick={() => setS({ days: s.days.filter((_, j) => j !== i), periodsPerDay: s.periodsPerDay.filter((_, j) => j !== i) })} aria-label={`${d}曜を削除`} title="この曜日を削除">
+                    ×
                   </button>
                 )}
               </div>
