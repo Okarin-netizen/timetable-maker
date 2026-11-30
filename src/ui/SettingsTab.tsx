@@ -3,6 +3,7 @@ import { SCHOOL_TYPE_LABEL, newId } from '../model/defaults';
 import type { TabProps } from './common';
 import { totalSlots } from './common';
 import { chipStyle, subjectHue } from './colors';
+import { ImportPanel } from './ImportPanel';
 
 export function SettingsTab({ data, update }: TabProps) {
   const s = data.settings;
@@ -144,6 +145,7 @@ export function SettingsTab({ data, update }: TabProps) {
           ＋教科を追加
         </button>
       </section>
+      <ImportPanel data={data} update={update} />
     </div>
   );
 }

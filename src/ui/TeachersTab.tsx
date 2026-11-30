@@ -13,6 +13,13 @@ import { Help } from './Help';
 export function TeachersTab({ data, update }: TabProps) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [pasting, setPasting] = useState(false);
+  const [query, setQuery] = useState('');
+  const q = query.replace(/\s+/g, '');
+  const matches = (t: Teacher) => {
+    if (!q) return true;
+    const subs = t.subjectIds.map((id) => data.subjects.find((x) => x.id === id)).flatMap((x) => (x ? [x.name, x.short] : []));
+    return [t.name, t.group, t.note ?? '', homeroomOf.get(t.id) ?? '', ...subs].some((v) => v.replace(/\s+/g, '').includes(q));
+  };
   const loads = teacherLoads(data);
   const slots = totalSlots(data);
   const groups = [...new Set(data.teachers.map((t) => t.group).filter(Boolean))];
@@ -58,6 +65,7 @@ export function TeachersTab({ data, update }: TabProps) {
         <p className="hint">
           全体表はこの並び順で、「学年団」が変わるところに太線が入ります。勤務時間は「勤務」の欄を押して、授業に入れないコマを塗ってください。
         </p>
+        <input type="search" className="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="氏名・教科・学年団で探す" aria-label="教員を探す" />
         <button type="button" onClick={sortTeachers} title="学年団の今の並びを保ったまま、学年団の中を教科順に並べ替えます">
           学年団・教科順に並べる
         </button>
@@ -100,6 +108,7 @@ export function TeachersTab({ data, update }: TabProps) {
         </thead>
         <tbody>
           {data.teachers.map((t, i) => {
+            if (!matches(t)) return null;
             const load = loads.get(t.id) ?? 0;
             const avail = slots - t.unavailable.length;
             const groupStart = i > 0 && data.teachers[i - 1].group !== t.group;
@@ -210,6 +219,7 @@ export function TeachersTab({ data, update }: TabProps) {
           })}
         </tbody>
       </table>
+      {q && data.teachers.length > 0 && !data.teachers.some(matches) && <p className="empty">「{query}」に当てはまる教員はいません。</p>}
       {data.teachers.length === 0 && <p className="empty">教員がまだいません。「＋教員を追加」か「Excelから貼り付け」で入れてください。試しに使うときは、左下の「サンプルを開く…」から例を読み込めます。</p>}
     </div>
   );

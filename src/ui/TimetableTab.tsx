@@ -272,6 +272,16 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
     return () => window.removeEventListener('keydown', onKey);
   }, [undo, redo]);
 
+  /** 全体表・クラス一覧を、その曜日の列まで横に動かす。 */
+  const jumpToDay = (day: number) => {
+    const box = document.querySelector<HTMLElement>('.tt-scroll');
+    const head = box?.querySelectorAll<HTMLElement>('th.day-head')[day];
+    const sticky = box?.querySelector<HTMLElement>('th.name-col');
+    if (!box || !head) return;
+    const left = head.getBoundingClientRect().left - box.getBoundingClientRect().left + box.scrollLeft;
+    const stickyRight = sticky ? sticky.getBoundingClientRect().right - box.getBoundingClientRect().left : 0;
+    box.scrollTo({ left: Math.max(0, left - stickyRight), behavior: 'smooth' });
+  };
   const where = (ps: SlotPos[]) => ps.map((p) => slotLabel(s.days, p.day, p.period)).join('・');
   const moveTo = (pos: SlotPos) => {
     if (!sel || !tt) return;
@@ -395,6 +405,15 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
               </option>
             ))}
           </select>
+        )}
+        {(view === 'overview' || view === 'classes') && (
+          <span className="day-jump" role="group" aria-label="曜日へ移る">
+            {s.days.map((d, i) => (
+              <button type="button" key={i} onClick={() => jumpToDay(i)} title={`${d}曜の列へ移る`}>
+                {d}
+              </button>
+            ))}
+          </span>
         )}
         <span className="spacer" />
         {(view === 'overview' || view === 'classes') && (
