@@ -45,3 +45,8 @@ npm run build   # dist/index.html に1つのHTMLファイルとしてまとめ�
 ## この先の予定
 
 方針と開発計画の第0〜第4段階まで終わりました。実際の学校のデータで試し、使いにくいところを直していきます。
+
+## バージョン・更新履歴・ライセンス
+
+- バージョンは `package.json` の `version` と、アプリの「このアプリについて」に表示する。更新履歴は [CHANGELOG.md](CHANGELOG.md) と `src/about.ts` にそろえて書く（テストで一致を確かめる）
+- ライセンスは [MIT License](LICENSE)。アプリに組み込んでいる部品（React など）もすべて MIT License

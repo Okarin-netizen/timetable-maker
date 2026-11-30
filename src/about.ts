@@ -1,0 +1,92 @@
+// バージョン、更新履歴、ライセンスの情報。「このアプリについて」の画面と CHANGELOG.md に同じ内容を載せる。
+// 更新するときは、ここと CHANGELOG.md と package.json の version をそろえる。
+
+export const APP_NAME = '時間割づくり';
+export const VERSION = __APP_VERSION__;
+
+export interface Release {
+  version: string;
+  date: string;
+  title: string;
+  items: string[];
+}
+
+export const CHANGELOG: Release[] = [
+  {
+    version: '0.4.1',
+    date: '2026-11-30',
+    title: 'バージョン・更新履歴・ライセンスの表示',
+    items: ['「このアプリについて」の画面を追加。バージョン、更新履歴、ライセンス、使っている部品のライセンスを表示'],
+  },
+  {
+    version: '0.4.0',
+    date: '2026-11-30',
+    title: '出力（第4段階）',
+    items: [
+      'Excel に書き出す（全体表・クラス一覧・教員別・クラス別の4シート。学年団と曜日の太線、A3横1枚の印刷設定）',
+      'Excel から貼り付け（教員・クラス・授業の一覧を、コピーした表から取り込む）',
+      '全体表とクラス一覧を A3横1枚に収めて印刷する（切り替え可）',
+    ],
+  },
+  {
+    version: '0.3.0',
+    date: '2026-11-30',
+    title: '手直し（第3段階）',
+    items: [
+      'コマをクリックまたはドラッグして動かす・入れ替える。動かせる先を色で表示',
+      '手で動かしたコマを固定し、固定したコマを残して残りだけを作り直す',
+      '元に戻す・やり直す（Ctrl+Z／Ctrl+Y）',
+    ],
+  },
+  {
+    version: '0.2.0',
+    date: '2026-11-30',
+    title: '条件の拡充（第2段階）',
+    items: [
+      '特別教室（同じ時限に使える数）と、2時間続きの授業',
+      'できれば守る条件（教員の1日の授業数、連続授業、週の中で散らす、教科の午前・午後）と重要度',
+      '守れなかった条件の一覧。交流授業の例をサンプルに追加',
+    ],
+  },
+  {
+    version: '0.1.0',
+    date: '2026-11-30',
+    title: '最小版（第1段階）',
+    items: [
+      '基本設定・教員・クラス・授業・会議の入力と、作成前の点検',
+      '必ず守る条件を満たす時間割の自動作成（40クラス・教員80名）',
+      '全体表・クラス一覧・教員別・クラス別の表示と印刷。ブラウザ内への自動保存とファイルへの保存',
+    ],
+  },
+];
+
+export const LICENSE_NAME = 'MIT License';
+export const COPYRIGHT = 'Copyright (c) 2026 技術科　岡田';
+export const LICENSE_TEXT = `${LICENSE_NAME}
+
+${COPYRIGHT}
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.`;
+
+/** アプリの中に組み込んでいる部品。 */
+export const THIRD_PARTY = [
+  { name: 'React', version: '18.3.1', license: 'MIT License', copyright: 'Copyright (c) Facebook, Inc. and its affiliates.' },
+  { name: 'React DOM', version: '18.3.1', license: 'MIT License', copyright: 'Copyright (c) Facebook, Inc. and its affiliates.' },
+  { name: 'scheduler', version: '0.23.2', license: 'MIT License', copyright: 'Copyright (c) Facebook, Inc. and its affiliates.' },
+];
