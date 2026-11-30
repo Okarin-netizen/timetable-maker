@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Hallmarkの点検記録（画面写真など）
+.hallmark/
