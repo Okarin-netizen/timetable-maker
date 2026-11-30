@@ -184,7 +184,7 @@ export function TeachersTab({ data, update }: TabProps) {
           })}
         </tbody>
       </table>
-      {data.teachers.length === 0 && <p className="empty">教員がまだいません。「＋教員を追加」か、上の「サンプルを読み込む」から始めてください。</p>}
+      {data.teachers.length === 0 && <p className="empty">教員がまだいません。「＋教員を追加」か「Excelから貼り付け」で入れてください。試しに使うときは、左下の「サンプルを開く…」から例を読み込めます。</p>}
     </div>
   );
 }

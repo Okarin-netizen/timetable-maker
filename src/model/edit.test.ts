@@ -75,3 +75,27 @@ describe('重なりの見込み', () => {
     expect(checked).toBeGreaterThan(100);
   });
 });
+
+describe('玉突きの候補', () => {
+  it('重なりを増やさずに、そのままでは置けない先へ動かす手順を示す', async () => {
+    const { suggestChains, targetStates: ts } = await import('./edit');
+    const { d, tt } = solved();
+    const base = findConflicts(d, tt.placements).length;
+    let found = 0;
+    for (const l of d.lessons.filter((x) => x.classIds.length === 1 && !x.doubles).slice(0, 6)) {
+      const from = tt.placements[l.id][0];
+      const list = suggestChains(d, tt, l.id, from, { limit: 3 });
+      const states = ts(d, tt, l.id, from);
+      for (const c of list) {
+        found++;
+        // 候補の先は、そのままでは重なりができる先
+        expect(states.get(`${c.target.day}-${c.target.period}`)).toBe('bad');
+        expect(c.placements[l.id]).toContainEqual(c.target);
+        expect(c.placements[l.id].length).toBe(l.perWeek);
+        expect(findConflicts(d, c.placements).length).toBeLessThanOrEqual(base);
+        expect(c.steps.length).toBeGreaterThanOrEqual(2);
+      }
+    }
+    expect(found).toBeGreaterThan(0);
+  });
+});
