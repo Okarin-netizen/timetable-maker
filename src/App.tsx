@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SchoolData } from './model/types';
 import { emptyData } from './model/defaults';
 import { LARGE_SAMPLE, SMALL_SAMPLE, makeSample } from './model/sample';
-import { downloadJson, loadLocal, normalize, saveLocal } from './state/storage';
+import { describeSaveAge, downloadJson, loadLocal, loadMarks, markChanged, markFileSaved, normalize, saveLocal } from './state/storage';
+import { Welcome } from './ui/Welcome';
 import { SettingsTab } from './ui/SettingsTab';
 import { TeachersTab } from './ui/TeachersTab';
 import { ClassesTab } from './ui/ClassesTab';
@@ -32,26 +33,44 @@ export default function App() {
   const [tab, setTab] = useState<Tab>(() => (loadLocal().teachers.length ? 'timetable' : 'settings'));
   const [saved, setSaved] = useState<'ok' | 'fail'>('ok');
   const fileRef = useRef<HTMLInputElement>(null);
+  const [marks, setMarks] = useState(() => loadMarks());
+  const [welcomeClosed, setWelcomeClosed] = useState(false);
+  // 読み込んだ直後のデータは「変更」として数えない
+  const loadedRef = useRef<SchoolData | null>(data);
 
   // ブラウザ内へ自動保存
   useEffect(() => {
     const id = setTimeout(() => setSaved(saveLocal(data) ? 'ok' : 'fail'), 300);
+    if (loadedRef.current === data) loadedRef.current = null;
+    else {
+      markChanged();
+      setMarks(loadMarks());
+    }
     return () => clearTimeout(id);
   }, [data]);
 
   const update: Update = useCallback((fn) => setData((d) => fn(d)), []);
 
-  const replace = (next: SchoolData, message: string) => {
-    const hasData = data.teachers.length || data.classes.length || data.lessons.length;
-    if (hasData && !confirm(`${message}\n今のデータは置き換わります。必要なら先に「ファイルに保存」してください。続けますか。`)) return;
+  const hasData = !!(data.teachers.length || data.classes.length || data.lessons.length || data.meetings.length);
+  const replace = (next: SchoolData, message: string, fromFile = false) => {
+    if (hasData && !confirm(`${message}\n今のデータは置き換わります。必要なら先に「ファイルに保存」してください。続けますか。`)) return false;
+    if (fromFile) {
+      loadedRef.current = next;
+      markFileSaved();
+      markChanged(new Date(Date.now() - 2000));
+      setMarks(loadMarks());
+    }
     setData(next);
+    setWelcomeClosed(true);
     setTab(next.teachers.length ? 'teachers' : 'settings');
+    return true;
   };
 
   const openFile = async (f: File) => {
     try {
       const next = normalize(JSON.parse(await f.text()));
-      replace(next, `「${f.name}」を開きます。`);
+      const summary = `学校名：${next.settings.schoolName || '未設定'}、教員${next.teachers.length}名、クラス${next.classes.length}、授業${next.lessons.length}件${next.timetable ? '、時間割あり' : ''}`;
+      replace(next, `「${f.name}」を開きます。\n（${summary}）`, true);
     } catch (e) {
       alert(`ファイルを開けませんでした。${e instanceof Error ? e.message : ''}`);
     }
@@ -63,6 +82,7 @@ export default function App() {
     lessons: data.lessons.length,
     meetings: data.meetings.length,
   };
+  const saveAge = describeSaveAge(marks, hasData);
   const current = TABS.find(([k]) => k === tab) ?? (['about', 'このアプリについて'] as [Tab, string]);
 
   return (
@@ -88,9 +108,22 @@ export default function App() {
           ))}
         </nav>
         <div className="rail-foot">
-          <button type="button" className="rail-btn" onClick={() => downloadJson(data)}>
+          <button
+            type="button"
+            className="rail-btn"
+            onClick={() => {
+              downloadJson(data);
+              setMarks(loadMarks());
+            }}
+          >
             ファイルに保存
           </button>
+          {saveAge.text && (
+            <p className={`save-age ${saveAge.warn ? 'warn' : ''}`} title="データはこのパソコンのブラウザの中にあります。ブラウザの履歴を消すと消えることがあるので、ときどき「ファイルに保存」してください">
+              {saveAge.text}
+              {saveAge.warn && <strong>保存をおすすめします</strong>}
+            </p>
+          )}
           <button type="button" className="rail-btn" onClick={() => fileRef.current?.click()}>
             ファイルを開く
           </button>
@@ -112,15 +145,18 @@ export default function App() {
               const v = e.target.value;
               if (v === 'small') replace(makeSample(SMALL_SAMPLE), 'サンプル（14クラス・教員30名）を読み込みます。');
               if (v === 'large') replace(makeSample(LARGE_SAMPLE), 'サンプル（40クラス・教員80名）を読み込みます。');
-              if (v === 'new') replace(emptyData(), '新しく作り始めます。');
             }}
-            aria-label="サンプルと新規作成"
+            aria-label="サンプルを開く"
           >
-            <option value="">サンプル・新規…</option>
+            <option value="">サンプルを開く…</option>
             <option value="small">サンプル：14クラス・教員30名</option>
             <option value="large">サンプル：40クラス・教員80名</option>
-            <option value="new">空のデータから始める</option>
           </select>
+          {hasData && (
+            <button type="button" className="rail-link" onClick={() => replace(emptyData(), '新しく作り始めます（入力したものはすべて消えます）。')}>
+              新しく作る（データを空にする）
+            </button>
+          )}
           <p className={`save-state ${saved}`} title="データはこのパソコンのブラウザの中だけに保存され、外部には送られません">
             {saved === 'ok' ? 'このパソコンに自動保存済み' : '自動保存できませんでした'}
           </p>
@@ -131,6 +167,13 @@ export default function App() {
       </aside>
       <main>
         <h2 className="page-title no-print">{current[1]}</h2>
+        {tab === 'settings' && !hasData && !welcomeClosed && (
+          <Welcome
+            onSample={() => replace(makeSample(SMALL_SAMPLE), '')}
+            onNew={() => setWelcomeClosed(true)}
+            onOpen={() => fileRef.current?.click()}
+          />
+        )}
         {tab === 'settings' && <SettingsTab data={data} update={update} />}
         {tab === 'teachers' && <TeachersTab data={data} update={update} />}
         {tab === 'classes' && <ClassesTab data={data} update={update} />}

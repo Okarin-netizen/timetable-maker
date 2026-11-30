@@ -269,3 +269,128 @@ export function withLocksAsFixed(data: SchoolData, tt: Timetable | undefined): S
   };
   return { ...data, lessons: data.lessons.map(merge), meetings: data.meetings.map(merge) };
 }
+
+/** 玉突きの手順の1つ（ある授業・会議のかたまりを、from から to へ）。 */
+export interface ChainStep {
+  id: string;
+  from: SlotPos[];
+  to: SlotPos[];
+}
+
+/** 玉突きの候補。選んだかたまりを target へ動かし、ぶつかる相手を別の場所へ動かして重なりをなくす。 */
+export interface ChainSuggestion {
+  target: SlotPos;
+  steps: ChainStep[];
+  placements: Placements;
+  /** 動かした後の、できれば守る条件の違反の点数（少ないほどよい）。 */
+  softPenalty: number;
+}
+
+function stepsOf(before: Placements, after: Placements, ids: string[]): ChainStep[] {
+  const out: ChainStep[] = [];
+  for (const id of new Set(ids)) {
+    const b = before[id] ?? [];
+    const a = after[id] ?? [];
+    const from = b.filter((p) => !has(a, p));
+    const to = a.filter((p) => !has(b, p));
+    if (from.length || to.length) out.push({ id, from, to });
+  }
+  return out;
+}
+
+/**
+ * 選んだかたまりを、そのままでは重なりができる先へ動かすための「玉突き」の候補を探す。
+ * 1手目で選んだかたまりを動かし（入れ替えを含む）、そのあと、ぶつかった相手を1つずつ別の場所へ動かす（入れ替えを含む、全部で3手まで）。
+ * 重なりが増えない手順だけを、できれば守る条件の違反が少ない順に返す。
+ */
+export function suggestChains(
+  data: SchoolData,
+  tt: Timetable,
+  id: string,
+  from: SlotPos,
+  opts: { limit?: number; maxSteps?: number; softScore?: (p: Placements) => number } = {},
+): ChainSuggestion[] {
+  const limit = opts.limit ?? 5;
+  const block = blockAt(data, tt.placements, id, from);
+  if (block.length === 0 || block.some((p) => isInputFixed(data, id, p) || isLocked(tt, id, p))) return [];
+  const base = tt.placements;
+  const baseConflicts = findConflicts(data, base).length;
+  const baseIndex = buildIndex(data, base);
+  const ppd = data.settings.periodsPerDay;
+  const bestByTarget = new Map<string, { delta: number; placements: Placements; moved: string[] }>();
+  const maxSteps = opts.maxSteps ?? 3;
+  type State = { placements: Placements; locked: Record<string, SlotPos[]>; delta: number; moved: string[] };
+  const record = (key: string, st: State) => {
+    const cur = bestByTarget.get(key);
+    if (!cur || st.delta < cur.delta || (st.delta === cur.delta && st.moved.length < cur.moved.length)) bestByTarget.set(key, { delta: st.delta, placements: st.placements, moved: st.moved });
+  };
+  // ぶつかった相手を1つずつ動かしていく。重なりを増やさない動かし方を、よいものから少し試す。
+  const extend = (st: State, key: string, steps: number) => {
+    if (st.delta <= 0) {
+      record(key, st);
+      return;
+    }
+    if (steps >= maxSteps) return;
+    const conf = findConflicts(data, st.placements).filter((c) => c.activityIds.some((a) => st.moved.includes(a)));
+    const rivals = new Map<string, SlotPos>();
+    for (const c of conf) {
+      for (const a of c.activityIds) {
+        if (st.moved.includes(a) || rivals.has(a)) continue;
+        const pos = c.slot.period >= 0 ? c.slot : (st.placements[a] ?? []).find((q) => q.day === c.slot.day);
+        if (pos && has(st.placements[a], pos)) rivals.set(a, pos);
+      }
+    }
+    if (rivals.size === 0 || rivals.size > 4) return;
+    const ttS: Timetable = { ...tt, placements: st.placements, locked: st.locked };
+    const index = buildIndex(data, st.placements);
+    const cands: { r: MoveResult; delta: number; after: number }[] = [];
+    for (const [rid, rpos] of rivals) {
+      const rBlock = blockAt(data, st.placements, rid, rpos);
+      if (rBlock.length === 0 || rBlock.some((q) => isInputFixed(data, rid, q) || isLocked(ttS, rid, q))) continue;
+      for (let d2 = 0; d2 < ppd.length; d2++) {
+        for (let p2 = 0; p2 < ppd[d2]; p2++) {
+          const r = moveBlock(data, ttS, rid, rpos, { day: d2, period: p2 }, { index });
+          if (r.error || r.moved.length === 0 || !r.score || r.score.delta > 0) continue;
+          cands.push({ r, delta: r.score.delta, after: r.score.after });
+        }
+      }
+    }
+    cands.sort((x, y) => x.delta - y.delta || x.after - y.after);
+    const beam = steps === 1 ? 3 : 2;
+    for (const c of cands.slice(0, beam)) {
+      extend({ placements: c.r.placements, locked: lockAll(st.locked, c.r.placements, c.r.moved), delta: st.delta + c.delta, moved: [...st.moved, ...c.r.moved] }, key, steps + 1);
+    }
+  };
+
+  for (let d = 0; d < ppd.length; d++) {
+    for (let p = 0; p < ppd[d]; p++) {
+      const to = { day: d, period: p };
+      const r1 = moveBlock(data, tt, id, from, to, { index: baseIndex });
+      if (r1.error || r1.moved.length === 0 || !r1.score) continue;
+      // そのまま置けるところは、緑・青の枠で示しているので候補にしない
+      if (!(r1.score.after > 0 && r1.score.delta >= 0)) continue;
+      extend({ placements: r1.placements, locked: lockAll(tt.locked, r1.placements, r1.moved), delta: r1.score.delta, moved: r1.moved }, slotKey(to), 1);
+    }
+  }
+
+  const out: ChainSuggestion[] = [];
+  for (const [key, c] of bestByTarget) {
+    // 差分での見積もりを、全体の点検で確かめる
+    if (findConflicts(data, c.placements).length > baseConflicts) continue;
+    out.push({ target: parseKey(key), steps: stepsOf(base, c.placements, c.moved), placements: c.placements, softPenalty: opts.softScore ? opts.softScore(c.placements) : 0 });
+  }
+  out.sort((a, b) => a.softPenalty - b.softPenalty || a.steps.length - b.steps.length || a.target.day - b.target.day || a.target.period - b.target.period);
+  return out.slice(0, limit);
+}
+
+/** 動いたものを、次の手で動かさないように固定扱いにする。 */
+function lockAll(locked: Record<string, SlotPos[]> | undefined, placements: Placements, ids: string[]): Record<string, SlotPos[]> {
+  const out = { ...(locked ?? {}) };
+  for (const id of ids) out[id] = [...(out[id] ?? []), ...(placements[id] ?? [])];
+  return out;
+}
+
+const parseKey = (k: string): SlotPos => {
+  const [day, period] = k.split('-').map(Number);
+  return { day, period };
+};

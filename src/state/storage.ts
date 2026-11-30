@@ -3,6 +3,46 @@ import type { SchoolData } from '../model/types';
 import { emptyData } from '../model/defaults';
 
 const KEY = 'timetable-maker:data:v1';
+const KEY_FILE_SAVED = 'timetable-maker:fileSavedAt';
+const KEY_CHANGED = 'timetable-maker:changedAt';
+
+/** 最後にファイルへ保存（またはファイルから読み込み）した時刻と、最後にデータを変えた時刻。 */
+export interface SaveMarks {
+  fileSavedAt?: string;
+  changedAt?: string;
+}
+
+export function loadMarks(): SaveMarks {
+  try {
+    return { fileSavedAt: localStorage.getItem(KEY_FILE_SAVED) ?? undefined, changedAt: localStorage.getItem(KEY_CHANGED) ?? undefined };
+  } catch {
+    return {};
+  }
+}
+
+function setMark(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // 保存できなくても動作は続ける
+  }
+}
+
+export const markChanged = (at = new Date()) => setMark(KEY_CHANGED, at.toISOString());
+export const markFileSaved = (at = new Date()) => setMark(KEY_FILE_SAVED, at.toISOString());
+
+/** 最後のファイル保存から何日たったか、その後に変更があるかを、画面に出す文にする。 */
+export function describeSaveAge(marks: SaveMarks, hasData: boolean, now = new Date()): { text: string; warn: boolean } {
+  if (!hasData) return { text: '', warn: false };
+  if (!marks.fileSavedAt) return { text: 'まだファイルに保存していません', warn: true };
+  const saved = new Date(marks.fileSavedAt);
+  const startOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((startOf(now) - startOf(saved)) / 86_400_000);
+  const when = days <= 0 ? `今日 ${saved.getHours()}:${String(saved.getMinutes()).padStart(2, '0')}` : days === 1 ? '昨日' : `${saved.getMonth() + 1}/${saved.getDate()}（${days}日前）`;
+  const changedAfter = !!marks.changedAt && new Date(marks.changedAt).getTime() > saved.getTime() + 1000;
+  if (!changedAfter) return { text: `ファイルへの保存：${when}`, warn: false };
+  return { text: `ファイルへの保存：${when}。その後に変更があります`, warn: days >= 3 };
+}
 
 export function loadLocal(): SchoolData {
   try {
@@ -54,5 +94,6 @@ export function downloadJson(data: SchoolData) {
   document.body.appendChild(a);
   a.click();
   a.remove();
+  markFileSaved();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

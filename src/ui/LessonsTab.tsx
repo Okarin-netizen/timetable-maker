@@ -116,7 +116,7 @@ export function LessonsTab({ data, update }: TabProps) {
           </div>
           {(filteredClass || filteredTeacher) && (
             <div className="week-strip" aria-label="週の内訳">
-              <div className="ws-cells" style={{ gridTemplateColumns: `repeat(${Math.max(slots, strip.length)}, 1fr)` }}>
+              <div className="ws-cells" style={{ gridTemplateColumns: `repeat(${Math.max(slots, strip.length)}, minmax(0, 1fr))` }}>
                 {Array.from({ length: Math.max(slots, strip.length) }, (_, i) => (
                   <i key={i} className={i >= strip.length ? 'empty' : i >= slots ? 'over' : ''} style={i < strip.length ? chipStyle(subjectHue(data, strip[i])) : undefined} />
                 ))}

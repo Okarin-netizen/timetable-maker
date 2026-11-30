@@ -3,12 +3,14 @@ import type { SchoolData, SlotPos, Timetable } from '../model/types';
 import { findConflicts } from '../solver/solver';
 import { SoftReport, describeConflict } from './GenerateTab';
 import { findSoftViolations } from '../solver/soft';
+import type { SoftViolation } from '../solver/soft';
 import { classesLabel, slotLabel } from './labels';
 import { downloadTimetableXlsx } from '../export/timetableXlsx';
 import { chipStyle, subjectHue } from './colors';
 import type { Update } from './common';
 import type { TargetState } from '../model/edit';
-import { blockAt, isInputFixed, isLocked, lockedCount, moveBlock, pruneLocks, targetStates, toggleLock } from '../model/edit';
+import { blockAt, isInputFixed, isLocked, lockedCount, moveBlock, pruneLocks, suggestChains, targetStates, toggleLock } from '../model/edit';
+import type { ChainSuggestion } from '../model/edit';
 
 interface Entry {
   id: string;
@@ -73,16 +75,18 @@ interface CellProps {
   /** この行が選んだ授業に関わるとき、動かした先の見込み。 */
   target?: TargetState;
   selected?: boolean;
+  /** 守れなかった条件の一覧から選んだコマ。 */
+  focus?: boolean;
   onPick: (e: Entry | undefined, pos: SlotPos, target?: TargetState) => void;
   onDragFrom: (e: Entry) => void;
   onDropTo: (pos: SlotPos) => void;
 }
 
-function Cell({ entries, data, off, dayStart, pos, target, selected, onPick, onDragFrom, onDropTo }: CellProps) {
+function Cell({ entries, data, off, dayStart, pos, target, selected, focus, onPick, onDragFrom, onDropTo }: CellProps) {
   const filled = !!entries && entries.length > 0;
   const clash = filled && entries.length > 1;
   const e = filled ? entries[0] : undefined;
-  const cls = ['tt-cell', off ? 'off' : '', dayStart ? 'day-start' : '', filled ? 'filled' : '', clash ? 'clash' : '', e?.meeting ? 'meeting' : '', e?.subjectId && !clash ? 'chipcell' : '', e?.locked ? 'locked' : '', selected ? 'selected' : '', target ? `target-${target}` : '']
+  const cls = ['tt-cell', off ? 'off' : '', dayStart ? 'day-start' : '', filled ? 'filled' : '', clash ? 'clash' : '', e?.meeting ? 'meeting' : '', e?.subjectId && !clash ? 'chipcell' : '', e?.locked ? 'locked' : '', selected ? 'selected' : '', focus ? 'focus' : '', target ? `target-${target}` : '']
     .filter(Boolean)
     .join(' ');
   const interactive = filled || (target && target !== 'none');
@@ -142,14 +146,43 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
   const idx = useIndex(data);
   const s = data.settings;
   const conflicts = useMemo(() => (data.timetable ? findConflicts(data, data.timetable.placements) : []), [data]);
-  const softList = useMemo(() => (data.timetable ? findSoftViolations(data, data.timetable.placements).list : []), [data]);
+  const softAll = useMemo(() => (data.timetable ? findSoftViolations(data, data.timetable.placements) : { list: [], total: 0 }), [data]);
+  const softList = softAll.list;
+  const softTotal = softAll.total;
 
   // ---- 手直し ----
   const [sel, setSel] = useState<Sel>(null);
   const [past, setPast] = useState<Timetable[]>([]);
   const [future, setFuture] = useState<Timetable[]>([]);
   const [notice, setNotice] = useState<{ text: string; bad?: boolean } | null>(null);
+  /** 守れなかった条件の一覧から選んだところ（教員のある曜日、または授業のある曜日）。 */
+  const [focus, setFocus] = useState<{ teacherId?: string; lessonId?: string; days: number[] } | null>(null);
   const tt = data.timetable;
+  useEffect(() => {
+    if (!focus) return;
+    const id = requestAnimationFrame(() => document.querySelector('.tt-cell.focus')?.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' }));
+    return () => cancelAnimationFrame(id);
+  }, [focus, view]);
+  const pickViolation = (v: SoftViolation) => {
+    if (!tt) return;
+    const dayName = `${s.days[v.day]}曜`;
+    if (v.kind === 'maxPerDay' || v.kind === 'maxConsecutive') {
+      if (view === 'classes' || view === 'class') setView('overview');
+      if (view === 'teacher') setTeacherId(v.resourceId);
+      setSel(null);
+      setFocus({ teacherId: v.resourceId, days: [v.day] });
+      setNotice({ text: `${data.teachers.find((t) => t.id === v.resourceId)?.name ?? ''}の${dayName}の授業を枠で示しました。動かしたいコマを押してください。` });
+      return;
+    }
+    const days = v.kind === 'spread' ? [v.day, v.day + 1] : [v.day];
+    const pos = (tt.placements[v.resourceId] ?? []).find((p) => p.day === v.day);
+    const l = data.lessons.find((x) => x.id === v.resourceId);
+    if (view === 'teacher' && l?.teacherIds[0]) setTeacherId(l.teacherIds[0]);
+    if (view === 'class' && l?.classIds[0]) setClassId(l.classIds[0]);
+    setFocus({ lessonId: v.resourceId, days });
+    if (pos) setSel({ id: v.resourceId, pos });
+    setNotice(null);
+  };
   // 選んだかたまりがまだあるか（作り直しなどで消えたら選択を外す）
   const selBlock = useMemo(() => (sel && tt ? blockAt(data, tt.placements, sel.id, sel.pos) : []), [sel, tt, data]);
   const states = useMemo(() => (sel && tt && selBlock.length ? targetStates(data, tt, sel.id, selBlock[0]) : new Map<string, TargetState>()), [sel, tt, data, selBlock]);
@@ -162,6 +195,31 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
   useEffect(() => {
     if (sel && selBlock.length === 0) setSel(null);
   }, [sel, selBlock]);
+  // 玉突きの候補（選んだコマごと）
+  const [chains, setChains] = useState<{ key: string; list: ChainSuggestion[] | null } | null>(null);
+  const selKey = sel ? `${sel.id}|${sel.pos.day}-${sel.pos.period}|${tt?.createdAt}` : '';
+  useEffect(() => {
+    setChains(null);
+  }, [selKey, tt]);
+  const findChains = () => {
+    if (!sel || !tt) return;
+    const key = selKey;
+    setChains({ key, list: null });
+    // 「探しています」を先に出してから計算する
+    setTimeout(() => {
+      const list = suggestChains(data, tt, sel.id, selBlock[0], { softScore: (p) => findSoftViolations(data, p).total });
+      setChains({ key, list });
+    }, 30);
+  };
+  const applyChain = (c: ChainSuggestion) => {
+    if (!sel || !tt) return;
+    const locked = { ...(tt.locked ?? {}) };
+    const mine = c.steps.find((st) => st.id === sel.id);
+    if (mine) locked[sel.id] = [...(locked[sel.id] ?? []).filter((p) => !mine.from.some((b) => b.day === p.day && b.period === p.period)), ...mine.to];
+    const text = `玉突きで${c.steps.length}つ動かし、${activityName(data, sel.id)}を${where(mine?.to ?? [c.target])}に置いて固定しました（${c.steps.filter((st) => st.id !== sel.id).map((st) => `${activityName(data, st.id)}は${where(st.to)}へ`).join('、')}）。`;
+    commit({ ...tt, placements: c.placements, locked }, text);
+    setSel(null);
+  };
 
   const commit = useCallback(
     (next: Timetable, text: string, bad?: boolean) => {
@@ -204,7 +262,10 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
       } else if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))) {
         e.preventDefault();
         redo();
-      } else if (e.key === 'Escape') setSel(null);
+      } else if (e.key === 'Escape') {
+        setSel(null);
+        setFocus(null);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -237,6 +298,7 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
   };
   const isRelevant = (kind: 'teacher' | 'class', id: string) => !!selRes && (kind === 'teacher' ? selRes.teachers.has(id) : selRes.classes.has(id));
   const pick = (kind: 'teacher' | 'class', rowId: string) => (e: Entry | undefined, pos: SlotPos, target?: TargetState) => {
+    setFocus(null);
     if (sel && isRelevant(kind, rowId)) {
       if (e && e.id === sel.id && selBlock.some((b) => b.day === pos.day && b.period === pos.period)) {
         setSel(null);
@@ -256,9 +318,16 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
     const k = `${pos.day}-${pos.period}`;
     const rel = isRelevant(kind, rowId);
     const selected = rel && !!sel && selBlock.some((b) => b.day === pos.day && b.period === pos.period);
+    const isFocus =
+      !!focus &&
+      focus.days.includes(pos.day) &&
+      (focus.teacherId
+        ? kind === 'teacher' && rowId === focus.teacherId && !!idx.byTeacher.get(`${rowId}|${k}`)?.some((e) => !e.meeting)
+        : !!(kind === 'teacher' ? idx.byTeacher : idx.byClass).get(`${rowId}|${k}`)?.some((e) => e.id === focus.lessonId));
     return {
       pos,
       selected,
+      focus: isFocus,
       target: rel && !selected ? states.get(k) : undefined,
       onPick: pick(kind, rowId),
       onDragFrom: (e: Entry) => {
@@ -358,6 +427,11 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
                 {selLocked ? '固定を外す' : '固定する'}
               </button>
             )}
+            {!selInputFixed && !selLocked && (
+              <button type="button" onClick={findChains} disabled={chains?.list === null} title="そのままでは重なりができる先へ、ほかのコマを順に動かして置く手順を探します">
+                玉突きの候補を探す
+              </button>
+            )}
             <button type="button" onClick={() => setSel(null)}>
               選ぶのをやめる
             </button>
@@ -379,9 +453,35 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
         </button>
       </div>
 
+      {sel && chains && chains.key === selKey && (
+        <div className="chains no-print" role="region" aria-label="玉突きの候補">
+          {chains.list === null && <p className="hint">探しています…</p>}
+          {chains.list?.length === 0 && <p className="hint">重なりを増やさずに動かせる手順は見つかりませんでした。緑・青の枠の場所へ動かすか、固定を外して「残りだけを作り直す」を試してください。</p>}
+          {chains.list && chains.list.length > 0 && (
+            <>
+              <p className="hint">
+                そのままでは重なりができる先へ、ほかのコマを順に動かして置く手順です。できれば守る条件の点数が少ない順に並べています（今の点数 {softTotal}）。
+              </p>
+              <ul>
+                {chains.list.map((c, i) => (
+                  <li key={i}>
+                    <button type="button" className="primary" onClick={() => applyChain(c)}>
+                      {where([c.target])}へ置く
+                    </button>
+                    <span>
+                      {c.steps.map((st) => `${activityName(data, st.id)} ${where(st.from)}→${where(st.to)}`).join('、')}
+                      <small>（点数 {c.softPenalty}）</small>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      )}
       {conflicts.length === 0 && (
         <div className="no-print soft-wrap">
-          <SoftReport data={data} list={softList} />
+          <SoftReport data={data} list={softList} onPick={pickViolation} />
         </div>
       )}
       {conflicts.length > 0 && (
