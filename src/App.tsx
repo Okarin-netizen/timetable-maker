@@ -133,7 +133,7 @@ export default function App() {
         {tab === 'meetings' && <MeetingsTab data={data} update={update} />}
         {tab === 'conditions' && <ConditionsTab data={data} update={update} />}
         {tab === 'generate' && <GenerateTab data={data} update={update} onShow={() => setTab('timetable')} />}
-        {tab === 'timetable' && <TimetableTab data={data} />}
+        {tab === 'timetable' && <TimetableTab data={data} update={update} />}
       </main>
     </div>
   );
