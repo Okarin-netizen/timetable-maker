@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import type { SchoolData } from '../model/types';
 import { findConflicts } from '../solver/solver';
-import { describeConflict } from './GenerateTab';
+import { SoftReport, describeConflict } from './GenerateTab';
+import { findSoftViolations } from '../solver/soft';
 import { classesLabel } from './labels';
 import { chipStyle, subjectHue } from './colors';
 
@@ -66,6 +67,7 @@ export function TimetableTab({ data }: { data: SchoolData }) {
   const idx = useIndex(data);
   const s = data.settings;
   const conflicts = useMemo(() => (data.timetable ? findConflicts(data, data.timetable.placements) : []), [data]);
+  const softList = useMemo(() => (data.timetable ? findSoftViolations(data, data.timetable.placements).list : []), [data]);
 
   if (!data.timetable) return <p className="empty">まだ時間割がありません。「自動作成」タブで作ってください。</p>;
 
@@ -131,6 +133,11 @@ export function TimetableTab({ data }: { data: SchoolData }) {
         </button>
       </div>
 
+      {conflicts.length === 0 && (
+        <div className="no-print soft-wrap">
+          <SoftReport data={data} list={softList} />
+        </div>
+      )}
       {conflicts.length > 0 && (
         <details className="issues error no-print">
           <summary>必ず守る条件に反しているところが{conflicts.length}か所あります（赤い太枠のコマ）</summary>

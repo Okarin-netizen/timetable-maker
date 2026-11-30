@@ -23,7 +23,39 @@ export interface Subject {
   name: string;
   /** 表に出す短い名前（例: 国, 技家）。 */
   short: string;
+  /** 午前・午後のどちらに寄せたいか（できれば守る条件）。 */
+  prefer?: 'am' | 'pm';
 }
+
+/** 特別教室（理科室、音楽室、体育館など）。同じ時限に使える授業の数に上限がある。 */
+export interface Room {
+  id: string;
+  name: string;
+  /** 同じ時限に使える授業の数。 */
+  capacity: number;
+}
+
+export type Importance = 'low' | 'mid' | 'high';
+export const IMPORTANCE_WEIGHT: Record<Importance, number> = { low: 1, mid: 4, high: 16 };
+
+/** できれば守る条件。重要度に応じて、違反ができるだけ少なくなるように配置する。 */
+export interface SoftRules {
+  /** 教員の1日の授業数の上限。 */
+  maxPerDay: { on: boolean; limit: number; importance: Importance };
+  /** 教員の連続授業数の上限。 */
+  maxConsecutive: { on: boolean; limit: number; importance: Importance };
+  /** 週の回数が少ない授業を、続く日に入れない（週の中で分散する）。 */
+  spread: { on: boolean; importance: Importance };
+  /** 教科ごとの午前・午後の希望を守る。午前は amPeriods 時限目まで。 */
+  prefer: { on: boolean; amPeriods: number; importance: Importance };
+}
+
+export const DEFAULT_SOFT: SoftRules = {
+  maxPerDay: { on: true, limit: 5, importance: 'mid' },
+  maxConsecutive: { on: true, limit: 4, importance: 'mid' },
+  spread: { on: true, importance: 'low' },
+  prefer: { on: true, amPeriods: 4, importance: 'mid' },
+};
 
 export type ClassKind = 'regular' | 'special';
 
@@ -67,6 +99,10 @@ export interface Lesson {
   code?: string;
   /** 同じ日に2回以上入れてよい。 */
   allowSameDay?: boolean;
+  /** 使う特別教室。 */
+  roomId?: string;
+  /** 2時間続きにする回数。週の回数のうち、この数×2コマが2時間続きになる。 */
+  doubles?: number;
 }
 
 /** 会議など、クラスのない教員だけのコマ（運営、生指、教相など）。 */
@@ -87,6 +123,8 @@ export interface Timetable {
   createdAt: string;
   /** 解消できなかった重なりの数（0なら必ず守る条件をすべて満たしている）。 */
   conflicts: number;
+  /** できれば守る条件の違反の重み付き合計。 */
+  softPenalty?: number;
 }
 
 export interface SchoolData {
@@ -97,6 +135,8 @@ export interface SchoolData {
   teachers: Teacher[];
   lessons: Lesson[];
   meetings: Meeting[];
+  rooms: Room[];
+  soft: SoftRules;
   timetable?: Timetable;
 }
 

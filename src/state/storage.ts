@@ -37,6 +37,8 @@ export function normalize(raw: unknown): SchoolData {
     teachers: (r.teachers ?? []).map((t) => ({ ...t, subjectIds: t.subjectIds ?? [], unavailable: t.unavailable ?? [] })),
     lessons: (r.lessons ?? []).map((l) => ({ ...l, classIds: l.classIds ?? [], teacherIds: l.teacherIds ?? [], fixed: l.fixed ?? [] })),
     meetings: (r.meetings ?? []).map((m) => ({ ...m, teacherIds: m.teacherIds ?? [], fixed: m.fixed ?? [] })),
+    rooms: r.rooms ?? [],
+    soft: { ...base.soft, ...(r.soft ?? {}) },
     timetable: r.timetable,
   };
 }

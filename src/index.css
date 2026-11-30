@@ -1513,13 +1513,126 @@ select.subject-select {
   grid-template-columns: 256px minmax(0, 1fr);
 }
 .lessons-main .grid-table .wide {
-  min-width: 140px;
+  min-width: 96px;
   width: auto;
 }
 .lessons-main .multipick-btn {
-  max-width: 300px;
+  max-width: 152px;
+}
+.lessons-main input.tiny {
+  width: 48px;
+}
+.table-scroll {
+  overflow-x: auto;
+}
+.grid-table > thead > tr > th.wrap-head {
+  white-space: normal;
+  line-height: 1.2;
 }
 .tt-table tbody .group-col {
   vertical-align: top;
   padding-top: 12px;
+}
+
+/* ---------- 条件 ---------- */
+.cond-list {
+  display: flex;
+  flex-direction: column;
+}
+.cond-row {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: start;
+  padding: 16px 0;
+  border-top: 1px solid var(--line-2);
+}
+.cond-row.off .cond-body {
+  color: var(--ink-2);
+}
+.cond-on {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-weight: 700;
+  cursor: pointer;
+}
+.cond-desc {
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+.cond-imp {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cond-imp-label {
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.toggle button:disabled {
+  background: var(--ground);
+}
+.prefer-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 4px 16px;
+  margin-top: 12px;
+}
+.prefer-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.prefer-item .chip {
+  min-width: 40px;
+  text-align: center;
+}
+.prefer-name {
+  flex: 1;
+  min-width: 0;
+}
+.prefer-item select {
+  padding: 2px 4px;
+}
+.must-list {
+  margin: 0;
+  padding-left: 20px;
+  line-height: 1.9;
+}
+@media (max-width: 760px) {
+  .cond-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* できれば守る条件の結果 */
+.issues.soft {
+  background: var(--panel);
+  color: var(--ink);
+}
+.soft-group h4 {
+  font-size: 13px;
+  margin: 12px 0 4px;
+}
+.soft-wrap {
+  margin-bottom: 8px;
+}
+.soft-wrap .ok-line {
+  margin: 4px 0 12px;
+}
+select.room-select {
+  max-width: 96px;
+}
+.lesson-extra {
+  display: flex;
+  gap: 24px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.lessons-main .grid-table td.num,
+.lessons-main .grid-table > thead > tr > th.num {
+  padding-left: 4px;
+  padding-right: 4px;
 }

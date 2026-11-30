@@ -8,17 +8,19 @@ import { TeachersTab } from './ui/TeachersTab';
 import { ClassesTab } from './ui/ClassesTab';
 import { LessonsTab } from './ui/LessonsTab';
 import { MeetingsTab } from './ui/MeetingsTab';
+import { ConditionsTab } from './ui/ConditionsTab';
 import { GenerateTab } from './ui/GenerateTab';
 import { TimetableTab } from './ui/TimetableTab';
 import type { Update } from './ui/common';
 
-type Tab = 'settings' | 'teachers' | 'classes' | 'lessons' | 'meetings' | 'generate' | 'timetable';
+type Tab = 'settings' | 'teachers' | 'classes' | 'lessons' | 'meetings' | 'conditions' | 'generate' | 'timetable';
 const TABS: [Tab, string][] = [
   ['settings', '基本設定'],
   ['teachers', '教員'],
   ['classes', 'クラス'],
   ['lessons', '授業'],
   ['meetings', '会議'],
+  ['conditions', '条件'],
   ['generate', '自動作成'],
   ['timetable', '時間割'],
 ];
@@ -129,6 +131,7 @@ export default function App() {
         {tab === 'classes' && <ClassesTab data={data} update={update} />}
         {tab === 'lessons' && <LessonsTab data={data} update={update} />}
         {tab === 'meetings' && <MeetingsTab data={data} update={update} />}
+        {tab === 'conditions' && <ConditionsTab data={data} update={update} />}
         {tab === 'generate' && <GenerateTab data={data} update={update} onShow={() => setTab('timetable')} />}
         {tab === 'timetable' && <TimetableTab data={data} />}
       </main>

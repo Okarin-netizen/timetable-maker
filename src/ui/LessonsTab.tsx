@@ -130,8 +130,9 @@ export function LessonsTab({ data, update }: TabProps) {
           </button>
         </header>
         <p className="hint">
-          合同体育や技術・家庭のように、1つの授業に複数のクラスと教員を入れられます。学年一斉の総合や学活は、学年のクラスと担任全員を選んでください。「記号」を入れると、全体表にクラス名の代わりに表示します（例：C001）。
+          合同体育や技術・家庭のように、1つの授業に複数のクラスと教員を入れられます。学年一斉の総合や学活は、学年のクラスと担任全員を選んでください。「固定・その他」で、コマの固定のほか、全体表にクラス名の代わりに出す記号（例：C001）も決められます。交流授業は、通常学級の授業に特別支援学級も加えると、同じ時間にそろいます。
         </p>
+      <div className="table-scroll">
       <table className="grid-table">
         <thead>
           <tr>
@@ -139,9 +140,9 @@ export function LessonsTab({ data, update }: TabProps) {
             <th>クラス</th>
             <th>担当教員</th>
             <th className="num">週</th>
-            <th>記号</th>
-            <th title="同じ日に2回以上入れてよい">同日可</th>
-            <th>固定</th>
+            <th className="num wrap-head" title="2時間続きにする回数">2時間<br />続き</th>
+            <th className="wrap-head">特別<br />教室</th>
+            <th className="wrap-head">固定・<br />その他</th>
             <th></th>
           </tr>
         </thead>
@@ -174,19 +175,35 @@ export function LessonsTab({ data, update }: TabProps) {
                     value={l.perWeek}
                     onChange={(e) => {
                       const n = Math.max(0, Number(e.target.value));
-                      set(l.id, { perWeek: n, fixed: l.fixed.slice(0, n) });
+                      set(l.id, { perWeek: n, fixed: l.fixed.slice(0, n), doubles: Math.min(l.doubles ?? 0, Math.floor(n / 2)) || undefined });
                     }}
                   />
                 </td>
-                <td>
-                  <input className="short" value={l.code ?? ''} onChange={(e) => set(l.id, { code: e.target.value || undefined })} />
+                <td className="num">
+                  <input
+                    type="number"
+                    className="tiny"
+                    min={0}
+                    max={Math.floor(l.perWeek / 2)}
+                    value={l.doubles ?? 0}
+                    disabled={l.perWeek < 2}
+                    aria-label="2時間続きにする回数"
+                    onChange={(e) => set(l.id, { doubles: Math.max(0, Math.min(Math.floor(l.perWeek / 2), Number(e.target.value))) || undefined })}
+                  />
                 </td>
-                <td className="center">
-                  <input type="checkbox" checked={!!l.allowSameDay} onChange={(e) => set(l.id, { allowSameDay: e.target.checked })} />
+                <td>
+                  <select className="room-select" value={l.roomId ?? ''} onChange={(e) => set(l.id, { roomId: e.target.value || undefined })} aria-label="特別教室">
+                    <option value="">なし</option>
+                    {data.rooms.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.name}
+                      </option>
+                    ))}
+                  </select>
                 </td>
                 <td>
                   <button type="button" className={`link ${openId === l.id ? 'active' : ''}`} onClick={() => setOpenId(openId === l.id ? null : l.id)}>
-                    {l.fixed.length ? fixedSummary(data.settings, l.fixed) : '自動'}
+                    {[l.fixed.length ? fixedSummary(data.settings, l.fixed) : '自動', l.code, l.allowSameDay ? '同日可' : ''].filter(Boolean).join('、')}
                   </button>
                 </td>
                 <td>
@@ -198,6 +215,16 @@ export function LessonsTab({ data, update }: TabProps) {
               {openId === l.id && (
                 <tr className="detail-row">
                   <td colSpan={8}>
+                    <div className="lesson-extra">
+                      <label className="inline">
+                        記号
+                        <input className="short" value={l.code ?? ''} onChange={(e) => set(l.id, { code: e.target.value || undefined })} />
+                      </label>
+                      <label className="inline">
+                        <input type="checkbox" checked={!!l.allowSameDay} onChange={(e) => set(l.id, { allowSameDay: e.target.checked })} />
+                        同じ日に2回以上入れてよい
+                      </label>
+                    </div>
                     <FixedEditor settings={data.settings} fixed={l.fixed} perWeek={l.perWeek} onChange={(f) => set(l.id, { fixed: f })} />
                   </td>
                 </tr>
@@ -206,6 +233,7 @@ export function LessonsTab({ data, update }: TabProps) {
           ))}
         </tbody>
       </table>
+      </div>
       {shown.length === 0 && <p className="empty">授業がありません。「＋授業を追加」で登録してください。</p>}
       </section>
     </div>

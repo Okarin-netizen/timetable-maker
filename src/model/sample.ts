@@ -1,11 +1,12 @@
 // サンプルデータ。中学校の典型的な形を、規模を変えて作る。
 // 実在の学校・人物とは関係ない。氏名は「教員01」のような仮の名前にする。
-import type { ClassGroup, Lesson, Meeting, SchoolData, Subject, Teacher } from './types';
+import type { ClassGroup, Lesson, Meeting, Room, SchoolData, Subject, Teacher } from './types';
+import { DEFAULT_SOFT } from './types';
 
 export const JUNIOR_SUBJECTS: Subject[] = [
   { id: 'jpn', name: '国語', short: '国' },
   { id: 'soc', name: '社会', short: '社' },
-  { id: 'math', name: '数学', short: '数' },
+  { id: 'math', name: '数学', short: '数', prefer: 'am' },
   { id: 'sci', name: '理科', short: '理' },
   { id: 'eng', name: '英語', short: '英' },
   { id: 'mus', name: '音楽', short: '音' },
@@ -256,5 +257,34 @@ export function makeSample(opts: SampleOptions): SchoolData {
   const subOrder = JUNIOR_SUBJECTS.map((s) => s.id);
   teachers.sort((a, b) => groupOrder.indexOf(a.group) - groupOrder.indexOf(b.group) || subOrder.indexOf(a.subjectIds[0]) - subOrder.indexOf(b.subjectIds[0]) || a.id.localeCompare(b.id));
 
-  return { version: 1, settings, subjects: JUNIOR_SUBJECTS, classes, teachers, lessons, meetings };
+  // 特別教室：使う授業の数から、同じ時限に使える数を決める（週のコマ数の6割程度で回るように）。
+  const slotsPerWeek = settings.periodsPerDay.reduce((a, b) => a + b, 0);
+  const roomDefs: [string, string, string[]][] = [
+    ['r-mus', '音楽室', ['mus']],
+    ['r-art', '美術室', ['art']],
+    ['r-gym', '体育館', ['pe']],
+    ['r-tech', '技術室・家庭科室', ['tech']],
+  ];
+  const rooms: Room[] = roomDefs.map(([id, name, subs]) => {
+    const used = lessons.filter((l) => subs.includes(l.subjectId)).reduce((a, l) => a + l.perWeek, 0);
+    return { id, name, capacity: Math.max(1, Math.ceil(used / (slotsPerWeek * 0.6))) };
+  });
+  for (const l of lessons) {
+    const r = roomDefs.find(([, , subs]) => subs.includes(l.subjectId));
+    if (r) l.roomId = r[0];
+    // 技術・家庭と作業学習は2時間続きにする。
+    if (l.subjectId === 'tech' && l.perWeek >= 2) l.doubles = 1;
+    if (l.subjectId === 'sagyo') l.doubles = Math.floor(l.perWeek / 2);
+  }
+
+  // 交流授業の例：最初の特別支援学級は、1年の最初の合同体育に入る（同じ時間に一緒に受ける）。
+  const s1 = special[0];
+  const pe1 = lessons.find((l) => l.subjectId === 'pe' && l.classIds.every((c) => c.startsWith('c1-')));
+  const ownPe = lessons.find((l) => l.subjectId === 'pe' && l.classIds.length === 1 && l.classIds[0] === s1?.id);
+  if (s1 && pe1 && ownPe && ownPe.perWeek === pe1.perWeek) {
+    pe1.classIds = [...pe1.classIds, s1.id];
+    lessons.splice(lessons.indexOf(ownPe), 1);
+  }
+
+  return { version: 1, settings, subjects: JUNIOR_SUBJECTS.map((s) => ({ ...s })), classes, teachers, lessons, meetings, rooms, soft: structuredClone(DEFAULT_SOFT) };
 }
