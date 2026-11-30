@@ -53,6 +53,7 @@ export function ConditionsTab({ data, update }: TabProps) {
   });
   const maxPeriods = Math.max(1, ...data.settings.periodsPerDay);
   const roomLessons = data.lessons.filter((l) => l.roomId).length;
+  const teachersWithOff = data.teachers.filter((t) => t.preferOff?.length).length;
   const doubleLessons = data.lessons.filter((l) => (l.doubles ?? 0) > 0).length;
 
   return (
@@ -103,6 +104,45 @@ export function ConditionsTab({ data, update }: TabProps) {
                 </label>
               ))}
             </div>
+          </CondRow>
+          <CondRow {...rowProps('teacherOff')} title="教員のできれば空けたいコマ" desc="教員の画面の「勤務」で△を付けたコマ（研修日の午後など）に、授業をできるだけ入れないようにします。会議は入れます。">
+            <p className="hint">{teachersWithOff ? `${teachersWithOff}名の教員に△のコマがあります。` : 'まだ△を付けた教員はいません。教員の画面で「勤務」の欄を押して付けてください。'}</p>
+          </CondRow>
+          <CondRow {...rowProps('avoidPeriod')} title="教科を入れない時限" desc="教科ごとに、できるだけ入れない時限を選びます（例：6時限目に保健体育を入れない）。重要度「高」にすると、ほとんど入らなくなります。">
+            <div className="avoid-grid" role="table" aria-label="教科を入れない時限">
+              {data.subjects.map((x) => (
+                <div key={x.id} className="avoid-row" role="row">
+                  <span className="chip" style={chipStyle(subjectHue(data, x.id))}>
+                    {x.short}
+                  </span>
+                  <span className="prefer-name">{x.name}</span>
+                  <span className="avoid-periods">
+                    {Array.from({ length: maxPeriods }, (_, p) => {
+                      const on = !!x.avoidPeriods?.includes(p);
+                      return (
+                        <button
+                          type="button"
+                          key={p}
+                          className={`avoid-btn ${on ? 'on' : ''}`}
+                          aria-pressed={on}
+                          disabled={!soft.avoidPeriod.on}
+                          title={`${x.name}を${p + 1}時限目に${on ? '入れてよいことにする' : '入れない'}`}
+                          onClick={() =>
+                            update((d) => ({
+                              ...d,
+                              subjects: d.subjects.map((y) => (y.id === x.id ? { ...y, avoidPeriods: on ? (y.avoidPeriods ?? []).filter((q) => q !== p) : [...(y.avoidPeriods ?? []), p].sort((a, b) => a - b) } : y)),
+                            }))
+                          }
+                        >
+                          {p + 1}
+                        </button>
+                      );
+                    })}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <p className="hint">押した時限（色の付いた数字）には、その教科をできるだけ入れません。</p>
           </CondRow>
         </div>
       </section>

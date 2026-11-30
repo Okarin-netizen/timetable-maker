@@ -13,10 +13,11 @@ import { ConditionsTab } from './ui/ConditionsTab';
 import { GenerateTab } from './ui/GenerateTab';
 import { TimetableTab } from './ui/TimetableTab';
 import { AboutPage } from './ui/AboutPage';
+import { GuidePage } from './ui/GuidePage';
 import { VERSION } from './about';
 import type { Update } from './ui/common';
 
-type Tab = 'about' | 'settings' | 'teachers' | 'classes' | 'lessons' | 'meetings' | 'conditions' | 'generate' | 'timetable';
+type Tab = 'about' | 'guide' | 'settings' | 'teachers' | 'classes' | 'lessons' | 'meetings' | 'conditions' | 'generate' | 'timetable';
 const TABS: [Tab, string][] = [
   ['settings', '基本設定'],
   ['teachers', '教員'],
@@ -83,7 +84,7 @@ export default function App() {
     meetings: data.meetings.length,
   };
   const saveAge = describeSaveAge(marks, hasData);
-  const current = TABS.find(([k]) => k === tab) ?? (['about', 'このアプリについて'] as [Tab, string]);
+  const current = TABS.find(([k]) => k === tab) ?? (tab === 'guide' ? (['guide', '使い方'] as [Tab, string]) : (['about', 'このアプリについて'] as [Tab, string]));
 
   return (
     <div className="app">
@@ -160,6 +161,9 @@ export default function App() {
           <p className={`save-state ${saved}`} title="データはこのパソコンのブラウザの中だけに保存され、外部には送られません">
             {saved === 'ok' ? 'このパソコンに自動保存済み' : '自動保存できませんでした'}
           </p>
+          <button type="button" className={`about-link ${tab === 'guide' ? 'on' : ''}`} onClick={() => setTab('guide')}>
+            使い方（操作の手引き）
+          </button>
           <button type="button" className={`about-link ${tab === 'about' ? 'on' : ''}`} onClick={() => setTab('about')}>
             このアプリについて（ver {VERSION}）
           </button>
@@ -180,8 +184,9 @@ export default function App() {
         {tab === 'lessons' && <LessonsTab data={data} update={update} />}
         {tab === 'meetings' && <MeetingsTab data={data} update={update} />}
         {tab === 'conditions' && <ConditionsTab data={data} update={update} />}
-        {tab === 'generate' && <GenerateTab data={data} update={update} onShow={() => setTab('timetable')} />}
+        {tab === 'generate' && <GenerateTab data={data} update={update} onShow={() => setTab('timetable')} onGo={setTab} />}
         {tab === 'about' && <AboutPage />}
+        {tab === 'guide' && <GuidePage />}
         {tab === 'timetable' && <TimetableTab data={data} update={update} />}
       </main>
     </div>

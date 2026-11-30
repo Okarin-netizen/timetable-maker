@@ -6,6 +6,8 @@ import type { ConflictInfo, SolveProgress, SolveResult } from '../solver/solver'
 import type { SoftViolation } from '../solver/soft';
 import { findSoftViolations } from '../solver/soft';
 import { lockedCount, pruneLocks, withLocksAsFixed } from '../model/edit';
+import { keepBeforeRegenerate } from '../model/drafts';
+import { DraftsPanel } from './DraftsPanel';
 import SolverWorker from '../solver/worker?worker&inline';
 import type { TabProps } from './common';
 import { classesLabel } from './labels';
@@ -48,6 +50,10 @@ export function describeSoft(v: SoftViolation, data: SchoolData): string {
       const pref = data.subjects.find((s) => s.id === l?.subjectId)?.prefer;
       return `${lesson}：${day}に${pref === 'am' ? '午後' : '午前'}の授業が${v.amount}コマ（希望は${pref === 'am' ? '午前' : '午後'}）`;
     }
+    case 'teacherOff':
+      return `${t?.name}：${day}の「できれば空けたいコマ」に授業が${v.amount}コマ`;
+    case 'avoidPeriod':
+      return `${lesson}：${day}に「入れない時限」の授業が${v.amount}コマ`;
   }
 }
 
@@ -56,6 +62,8 @@ const SOFT_LABEL: Record<SoftViolation['kind'], string> = {
   maxConsecutive: '教員の連続授業',
   spread: '週の中で散らす',
   prefer: '教科の午前・午後',
+  teacherOff: '教員のできれば空けたいコマ',
+  avoidPeriod: '教科を入れない時限',
 };
 
 /** できれば守る条件の違反を、条件ごとにまとめて見せる。重要度の高い条件から並べ、件数の多い条件は畳んでおく。 */
@@ -100,7 +108,7 @@ export function softImportance(data: SchoolData, k: SoftViolation['kind']): Impo
   return data.soft[k].importance;
 }
 
-export function GenerateTab({ data, update, onShow }: TabProps & { onShow: () => void }) {
+export function GenerateTab({ data, update, onShow, onGo }: TabProps & { onShow: () => void; onGo?: (tab: 'teachers' | 'classes' | 'lessons') => void }) {
   const [state, setState] = useState<State>({ phase: 'idle' });
   const [limitSec, setLimitSec] = useState(60);
   const nLocked = lockedCount(data.timetable);
@@ -123,7 +131,7 @@ export function GenerateTab({ data, update, onShow }: TabProps & { onShow: () =>
       if (e.data.type === 'done') {
         const result: SolveResult = e.data.result;
         setState({ phase: 'done', result });
-        update((d) => ({ ...d, timetable: pruneLocks({ placements: result.placements, createdAt: new Date().toISOString(), conflicts: result.conflicts, softPenalty: result.softPenalty, locked: useLocks ? d.timetable?.locked : undefined }) }));
+        update((d) => ({ ...(d.timetable ? keepBeforeRegenerate(d) : d), timetable: pruneLocks({ placements: result.placements, createdAt: new Date().toISOString(), conflicts: result.conflicts, softPenalty: result.softPenalty, locked: useLocks ? d.timetable?.locked : undefined }) }));
         w.terminate();
         worker.current = null;
       }
@@ -154,6 +162,39 @@ export function GenerateTab({ data, update, onShow }: TabProps & { onShow: () =>
           {data.rooms.length > 0 && <li>特別教室の数を超えない</li>}
           {data.lessons.some((l) => l.doubles) && <li>2時間続きを続いた2コマに置く</li>}
         </ul>
+        {lessonCount === 0 && (
+          <div className="next-steps">
+            <p>
+              <strong>まだ作れません。</strong>次の順に入力してください。
+            </p>
+            <ol>
+              <li className={data.teachers.length ? 'done' : ''}>
+                教員を入れる（今 {data.teachers.length}名）
+                {!data.teachers.length && onGo && (
+                  <button type="button" onClick={() => onGo('teachers')}>
+                    2 教員へ
+                  </button>
+                )}
+              </li>
+              <li className={data.classes.length ? 'done' : ''}>
+                クラスを入れる（今 {data.classes.length}）
+                {data.teachers.length > 0 && !data.classes.length && onGo && (
+                  <button type="button" onClick={() => onGo('classes')}>
+                    3 クラスへ
+                  </button>
+                )}
+              </li>
+              <li>
+                授業を入れる（今 {data.lessons.length}件）
+                {data.teachers.length > 0 && data.classes.length > 0 && onGo && (
+                  <button type="button" onClick={() => onGo('lessons')}>
+                    4 授業へ
+                  </button>
+                )}
+              </li>
+            </ol>
+          </div>
+        )}
         {softOn.length > 0 && <p className="hint">そのうえで、できれば守る条件（{softOn.join('、')}）の違反をできるだけ減らします。</p>}
         <div className="btn-row">
           <label className="inline">
@@ -182,7 +223,7 @@ export function GenerateTab({ data, update, onShow }: TabProps & { onShow: () =>
             時間割の画面で固定した{nLocked}コマは動かさず、残りだけを作り直す
           </label>
         )}
-        {data.timetable && state.phase !== 'running' && <p className="hint">作り直すと、今の時間割は置き換わります（「元に戻す」はできません）。残したい場合は先に「ファイルに保存」してください。</p>}
+        {data.timetable && state.phase !== 'running' && <p className="hint">作り直すと、今の時間割は「作り直す前」の案として下の一覧に残ります。戻したいときは、案の一覧で「この案にする」を押してください。</p>}
 
         {state.phase === 'running' && (
           <div className="progress">
@@ -224,12 +265,14 @@ export function GenerateTab({ data, update, onShow }: TabProps & { onShow: () =>
           </div>
         )}
       </section>
+      <DraftsPanel data={data} update={update} />
       <section className="card">
         <h2>作成前の点検</h2>
         <p className="hint">
           教員{data.teachers.length}名、クラス{data.classes.length}、授業{data.lessons.length}件、会議{data.meetings.length}件（合計{lessonCount}コマ分）
         </p>
-        {issues.length === 0 && <p className="ok-line">矛盾は見つかりませんでした。</p>}
+        {issues.length === 0 && lessonCount > 0 && <p className="ok-line">矛盾は見つかりませんでした。</p>}
+        {lessonCount === 0 && <p className="hint">授業を入れると、ここで週の時数の過不足などを点検します。</p>}
         {errors.length > 0 && (
           <div className="issues error">
             <h3>このままでは組めません（{errors.length}件）</h3>

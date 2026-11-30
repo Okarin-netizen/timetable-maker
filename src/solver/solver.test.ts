@@ -112,3 +112,27 @@ describe('第2段階の条件', () => {
     expect(pe.classIds.length).toBe(3);
   });
 });
+
+describe('教員のできれば空けたいコマと、教科を入れない時限', () => {
+  it('重要度「高」なら守られる方へ寄り、点検の数え方と一致する', () => {
+    const d = makeSample(SMALL_SAMPLE);
+    // 最初の教員の水曜午後を空けたい。英語は6時限目に入れない
+    const t0 = d.teachers.find((t) => t.unavailable.length === 0)!;
+    t0.preferOff = ['2-4', '2-5'];
+    const pe = d.subjects.find((x) => x.name === '英語')!;
+    pe.avoidPeriods = [5];
+    d.soft = { ...d.soft, teacherOff: { on: true, importance: 'high' }, avoidPeriod: { on: true, importance: 'high' } };
+    const r = solve(d, { timeLimitMs: 20000, softTimeMs: 3000, seed: 7 });
+    expect(r.conflicts).toBe(0);
+    const v = findSoftViolations(d, r.placements);
+    expect(v.total).toBe(r.softPenalty);
+    const off = v.list.filter((x) => x.kind === 'teacherOff').reduce((a, x) => a + x.amount, 0);
+    const avoid = v.list.filter((x) => x.kind === 'avoidPeriod').reduce((a, x) => a + x.amount, 0);
+    expect(off).toBe(0);
+    // 条件を切ったときより、6時限目の英語が少ない
+    const r0 = solve({ ...d, soft: { ...d.soft, avoidPeriod: { on: false, importance: 'high' } } }, { timeLimitMs: 20000, softTimeMs: 3000, seed: 7 });
+    const avoid0 = r0.placements && d.lessons.filter((l) => l.subjectId === pe.id).reduce((a, l) => a + (r0.placements[l.id] ?? []).filter((p) => p.period === 5).length, 0);
+        expect(avoid0).toBeGreaterThan(0);
+    expect(avoid).toBeLessThan(avoid0);
+  });
+});

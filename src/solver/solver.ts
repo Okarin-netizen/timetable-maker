@@ -82,7 +82,7 @@ export function solve(data: SchoolData, opts: SolveOptions = {}): SolveResult {
   const S = grid.count;
   const D = grid.days;
   const W = softWeights(data.soft);
-  const softEnabled = W.perDay + W.consec + W.spread + W.prefer > 0;
+  const softEnabled = W.perDay + W.consec + W.spread + W.prefer + W.teacherOff + W.avoidPeriod > 0;
 
   const tIdx = new Map(data.teachers.map((t, i) => [t.id, i]));
   const cIdx = new Map(data.classes.map((c, i) => [c.id, i]));
@@ -116,6 +116,18 @@ export function solve(data: SchoolData, opts: SolveOptions = {}): SolveResult {
     }
     return ok;
   });
+  // 教員の「できれば空けたいコマ」と、教科の「入れない時限」
+  const teacherPrefOff: (Uint8Array | null)[] = data.teachers.map((t) => {
+    if (!t.preferOff?.length) return null;
+    const off = new Uint8Array(S);
+    for (const k of t.preferOff) {
+      const [d, p] = k.split('-').map(Number);
+      const i = grid.index({ day: d, period: p });
+      if (i >= 0) off[i] = 1;
+    }
+    return off;
+  });
+  const subjectAvoid: (Set<number> | null)[] = data.subjects.map((x) => (x.avoidPeriods?.length ? new Set(x.avoidPeriods) : null));
   const sameDayNext = (s: number) => s + 1 < S && grid.dayOf[s + 1] === grid.dayOf[s];
 
   // 授業と会議を同じ「活動」として扱う。
@@ -256,13 +268,27 @@ export function solve(data: SchoolData, opts: SolveOptions = {}): SolveResult {
   };
   const preferCalc = (i: number, s: number) => {
     const a = acts[instAct[i]];
-    if (!a.prefer || !W.prefer) return 0;
-    let n = 0;
-    for (let k = 0; k < instLen[i]; k++) {
-      const am = periodOf[s + k] < W.amPeriods;
-      if ((a.prefer === 1) !== am) n++;
+    if (!a.isLesson) return 0;
+    let total = 0;
+    if (a.prefer && W.prefer) {
+      let n = 0;
+      for (let k = 0; k < instLen[i]; k++) {
+        const am = periodOf[s + k] < W.amPeriods;
+        if ((a.prefer === 1) !== am) n++;
+      }
+      total += n * W.prefer;
     }
-    return n * W.prefer;
+    if (W.teacherOff) {
+      for (const t of a.teachers) {
+        const off = teacherPrefOff[t];
+        if (off) for (let k = 0; k < instLen[i]; k++) if (off[s + k]) total += W.teacherOff;
+      }
+    }
+    if (W.avoidPeriod && a.subject >= 0) {
+      const av = subjectAvoid[a.subject];
+      if (av) for (let k = 0; k < instLen[i]; k++) if (av.has(periodOf[s + k])) total += W.avoidPeriod;
+    }
+    return total;
   };
   const softAll = () => {
     let total = 0;

@@ -8,6 +8,7 @@ import { PastePanel } from './PastePanel';
 import { classHours, totalSlots } from './common';
 import { classesLabel } from './labels';
 import { chipStyle, subjectHue } from './colors';
+import { Help } from './Help';
 
 export function LessonsTab({ data, update }: TabProps) {
   // '' | 'c:<id>' | 't:<id>'。始めは最初のクラスを開いておく。
@@ -147,10 +148,18 @@ export function LessonsTab({ data, update }: TabProps) {
             <th>教科</th>
             <th>クラス</th>
             <th>担当教員</th>
-            <th className="num">週</th>
-            <th className="num wrap-head" title="2時間続きにする回数">2時間<br />続き</th>
-            <th className="wrap-head">特別<br />教室</th>
-            <th className="wrap-head">固定・<br />その他</th>
+            <th className="num">
+              週<Help term="週">1週間にその授業が入る回数です。</Help>
+            </th>
+            <th className="num wrap-head" title="2時間続きにする回数">
+              2時間<br />続き<Help term="2時間続き">週の回数のうち、続けて2コマで行う回数です。例：週3回で1にすると、2時間続き1回と1時間1回になります。</Help>
+            </th>
+            <th className="wrap-head">
+              特別<br />教室<Help term="特別教室">理科室・音楽室・体育館など、同じ時限に使える授業の数に限りがある場所です。基本設定で登録し、ここで選びます。</Help>
+            </th>
+            <th className="wrap-head">
+              固定・<br />その他<Help term="固定・その他">曜日と時限を決めておく「固定」と、全体表にクラス名の代わりに出す記号（例：C001。学年一斉の授業などで使います）、同じ日に2回入れてよいかを決めます。</Help>
+            </th>
             <th></th>
           </tr>
         </thead>

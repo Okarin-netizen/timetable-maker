@@ -80,6 +80,7 @@ export function normalize(raw: unknown): SchoolData {
     rooms: r.rooms ?? [],
     soft: { ...base.soft, ...(r.soft ?? {}) },
     timetable: r.timetable,
+    drafts: Array.isArray(r.drafts) ? r.drafts.filter((x) => x && x.timetable) : [],
   };
 }
 

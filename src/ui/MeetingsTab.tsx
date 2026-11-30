@@ -4,6 +4,7 @@ import { newId } from '../model/defaults';
 import { MultiPick } from './MultiPick';
 import { FixedEditor, fixedSummary } from './FixedEditor';
 import type { TabProps } from './common';
+import { Help } from './Help';
 
 export function MeetingsTab({ data, update }: TabProps) {
   const [openId, setOpenId] = useState<string | null>(null);
@@ -25,10 +26,14 @@ export function MeetingsTab({ data, update }: TabProps) {
         <thead>
           <tr>
             <th>会議名</th>
-            <th>表の表示</th>
+            <th>
+              表の表示<Help term="表の表示">全体表のコマに出す短い名前です。例：運営、生指。</Help>
+            </th>
             <th>参加する教員</th>
             <th className="num">週</th>
-            <th>時間</th>
+            <th>
+              時間<Help term="時間">「自動で探す」にすると、参加する教員が全員空いている時間を探して入れます。「固定する」で曜日と時限を決めることもできます。</Help>
+            </th>
             <th></th>
           </tr>
         </thead>
