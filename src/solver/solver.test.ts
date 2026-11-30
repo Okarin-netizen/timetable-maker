@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LARGE_SAMPLE, SMALL_SAMPLE, makeSample } from '../model/sample';
 import { solve, findConflicts } from './solver';
+import { findSoftViolations } from './soft';
 
 function summary(opts: typeof SMALL_SAMPLE) {
   const d = makeSample(opts);
@@ -37,7 +38,7 @@ describe('自動作成', () => {
   });
   it('大規模（40クラス・教員80名）で3分以内に重なりのない時間割ができる', () => {
     const d = makeSample(LARGE_SAMPLE);
-    const r = solve(d, { timeLimitMs: 170000 });
+    const r = solve(d, { timeLimitMs: 170000, softTimeMs: 2000 });
     console.log(`大規模: ${r.elapsedMs}ms, ${r.iterations}回, 違反${r.conflicts}`);
     expect(r.conflicts).toBe(0);
     expect(findConflicts(d, r.placements)).toEqual([]);
@@ -53,5 +54,61 @@ describe('会議と固定コマ', () => {
     expect(r.conflicts).toBe(0);
     expect(r.placements[d.meetings[0].id]).toEqual([{ day: 1, period: 5 }]);
     expect(r.placements[d.lessons[0].id]).toContainEqual({ day: 0, period: 0 });
+  });
+});
+
+describe('第2段階の条件', () => {
+  const small = () => makeSample(SMALL_SAMPLE);
+  it('特別教室の定員を超えない', () => {
+    const d = small();
+    const r = solve(d, { timeLimitMs: 20000, softTimeMs: 500 });
+    expect(r.conflicts).toBe(0);
+    for (const room of d.rooms) {
+      const at = new Map<string, number>();
+      for (const l of d.lessons.filter((x) => x.roomId === room.id)) for (const p of r.placements[l.id]) at.set(`${p.day}-${p.period}`, (at.get(`${p.day}-${p.period}`) ?? 0) + 1);
+      for (const n of at.values()) expect(n).toBeLessThanOrEqual(room.capacity);
+    }
+  });
+  it('2時間続きは同じ日の続いた2コマに入る', () => {
+    const d = small();
+    const r = solve(d, { timeLimitMs: 20000, softTimeMs: 500 });
+    const tech = d.lessons.filter((l) => (l.doubles ?? 0) > 0);
+    expect(tech.length).toBeGreaterThan(0);
+    for (const l of tech) {
+      const ps = r.placements[l.id];
+      expect(ps.length).toBe(l.perWeek);
+      const pairs = ps.filter((p) => ps.some((q) => q.day === p.day && q.period === p.period + 1)).length;
+      expect(pairs).toBeGreaterThanOrEqual(l.doubles!);
+    }
+  });
+  it('固定した2コマは2時間続きとしてそのまま置かれる', () => {
+    const d = small();
+    const l = d.lessons.find((x) => x.doubles)!;
+    l.fixed = [{ day: 2, period: 4 }, { day: 2, period: 5 }];
+    const r = solve(d, { timeLimitMs: 20000, softTimeMs: 500 });
+    expect(r.conflicts).toBe(0);
+    expect(r.placements[l.id]).toEqual(expect.arrayContaining(l.fixed));
+  });
+  it('できれば守る条件の違反を減らし、点数は点検結果と一致する', () => {
+    const d = small();
+    const off = structuredClone(d);
+    for (const k of ['maxPerDay', 'maxConsecutive', 'spread', 'prefer'] as const) off.soft[k].on = false;
+    const before = findSoftViolations(d, solve(off, { timeLimitMs: 20000 }).placements).total;
+    const r = solve(d, { timeLimitMs: 20000, softTimeMs: 3000 });
+    expect(r.conflicts).toBe(0);
+    expect(r.softPenalty).toBe(findSoftViolations(d, r.placements).total);
+    expect(r.softPenalty).toBeLessThan(before / 2);
+  });
+  it('教科の午前希望（重要度 高）はほぼ守られる', () => {
+    const d = small();
+    d.soft.prefer.importance = 'high';
+    const r = solve(d, { timeLimitMs: 20000, softTimeMs: 3000 });
+    const prefer = findSoftViolations(d, r.placements).list.filter((v) => v.kind === 'prefer');
+    expect(prefer.length).toBe(0);
+  });
+  it('交流授業：特別支援学級が通常学級の体育に同じ時間で入る', () => {
+    const d = small();
+    const pe = d.lessons.find((l) => l.subjectId === 'pe' && l.classIds.some((c) => c.startsWith('s')))!;
+    expect(pe.classIds.length).toBe(3);
   });
 });

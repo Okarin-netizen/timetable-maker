@@ -1,4 +1,5 @@
 import type { SchoolData, SchoolType, Settings } from './types';
+import { DEFAULT_SOFT } from './types';
 import { JUNIOR_SUBJECTS } from './sample';
 
 export const SCHOOL_TYPE_LABEL: Record<SchoolType, string> = {
@@ -17,7 +18,7 @@ export function defaultSettings(type: SchoolType = 'junior'): Settings {
 }
 
 export function emptyData(): SchoolData {
-  return { version: 1, settings: defaultSettings(), subjects: JUNIOR_SUBJECTS.map((s) => ({ ...s })), classes: [], teachers: [], lessons: [], meetings: [] };
+  return { version: 1, settings: defaultSettings(), subjects: JUNIOR_SUBJECTS.map((s) => ({ ...s })), classes: [], teachers: [], lessons: [], meetings: [], rooms: [], soft: structuredClone(DEFAULT_SOFT) };
 }
 
 let counter = 0;

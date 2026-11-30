@@ -1,0 +1,125 @@
+import type { ReactNode } from 'react';
+import type { Importance, SoftRules } from '../model/types';
+import type { TabProps } from './common';
+import { chipStyle, subjectHue } from './colors';
+
+const IMPORTANCE: [Importance, string][] = [
+  ['low', '低'],
+  ['mid', '中'],
+  ['high', '高'],
+];
+
+function ImportancePick({ value, onChange, disabled, label }: { value: Importance; onChange: (v: Importance) => void; disabled: boolean; label: string }) {
+  return (
+    <span className="toggle" role="group" aria-label={`${label}の重要度`}>
+      {IMPORTANCE.map(([k, v]) => (
+        <button type="button" key={k} className={value === k ? 'on' : ''} aria-pressed={value === k} disabled={disabled} onClick={() => onChange(k)}>
+          {v}
+        </button>
+      ))}
+    </span>
+  );
+}
+
+type CondRowProps = { title: string; desc: string; on: boolean; importance: Importance; onToggle: (on: boolean) => void; onImportance: (v: Importance) => void; children?: ReactNode };
+
+function CondRow({ title, desc, on, importance, onToggle, onImportance, children }: CondRowProps) {
+  return (
+    <div className={`cond-row ${on ? '' : 'off'}`}>
+      <label className="cond-on">
+        <input type="checkbox" checked={on} onChange={(e) => onToggle(e.target.checked)} />
+        <span>{title}</span>
+      </label>
+      <div className="cond-body">
+        <p className="cond-desc">{desc}</p>
+        {children}
+      </div>
+      <div className="cond-imp">
+        <span className="cond-imp-label">重要度</span>
+        <ImportancePick label={title} value={importance} disabled={!on} onChange={onImportance} />
+      </div>
+    </div>
+  );
+}
+
+export function ConditionsTab({ data, update }: TabProps) {
+  const soft = data.soft;
+  const set = <K extends keyof SoftRules>(k: K, patch: Partial<SoftRules[K]>) => update((d) => ({ ...d, soft: { ...d.soft, [k]: { ...d.soft[k], ...patch } } }));
+  const rowProps = (k: keyof SoftRules) => ({
+    on: soft[k].on,
+    importance: soft[k].importance,
+    onToggle: (on: boolean) => set(k, { on }),
+    onImportance: (v: Importance) => set(k, { importance: v }),
+  });
+  const maxPeriods = Math.max(1, ...data.settings.periodsPerDay);
+  const roomLessons = data.lessons.filter((l) => l.roomId).length;
+  const doubleLessons = data.lessons.filter((l) => (l.doubles ?? 0) > 0).length;
+
+  return (
+    <div className="tab-body narrow">
+      <section className="card">
+        <h2>できれば守る条件</h2>
+        <p className="hint">
+          必ず守る条件を満たしたうえで、ここに挙げた条件の違反ができるだけ少なくなるように置きます。全部は守れないことがあるので、重要度で優先を決めてください。「高」は「低」の16倍、「中」は4倍の重さで扱います。
+        </p>
+        <div className="cond-list">
+          <CondRow {...rowProps('maxPerDay')} title="教員の1日の授業数" desc="1日に受け持つ授業がこの数を超えないようにします。会議は数えません。">
+            <label className="inline">
+              1日
+              <input type="number" className="tiny" min={1} max={maxPeriods} value={soft.maxPerDay.limit} disabled={!soft.maxPerDay.on} onChange={(e) => set('maxPerDay', { limit: Math.max(1, Number(e.target.value)) })} />
+              コマまで
+            </label>
+          </CondRow>
+          <CondRow {...rowProps('maxConsecutive')} title="教員の連続授業" desc="空き時間なしで続けて受け持つ授業が、この数を超えないようにします。">
+            <label className="inline">
+              続けて
+              <input type="number" className="tiny" min={1} max={maxPeriods} value={soft.maxConsecutive.limit} disabled={!soft.maxConsecutive.on} onChange={(e) => set('maxConsecutive', { limit: Math.max(1, Number(e.target.value)) })} />
+              コマまで
+            </label>
+          </CondRow>
+          <CondRow {...rowProps('spread')} title="週の中で散らす" desc="週2〜3回の授業を、続いた曜日（月と火など）に入れないようにします。" />
+          <CondRow {...rowProps('prefer')} title="教科の午前・午後" desc="下で選んだ教科を、午前または午後に寄せます。">
+            <label className="inline">
+              午前は
+              <input type="number" className="tiny" min={1} max={maxPeriods} value={soft.prefer.amPeriods} disabled={!soft.prefer.on} onChange={(e) => set('prefer', { amPeriods: Math.max(1, Number(e.target.value)) })} />
+              時限目まで
+            </label>
+            <div className="prefer-grid">
+              {data.subjects.map((s) => (
+                <label key={s.id} className="prefer-item">
+                  <span className="chip" style={chipStyle(subjectHue(data, s.id))}>
+                    {s.short}
+                  </span>
+                  <span className="prefer-name">{s.name}</span>
+                  <select
+                    value={s.prefer ?? ''}
+                    disabled={!soft.prefer.on}
+                    onChange={(e) => update((d) => ({ ...d, subjects: d.subjects.map((x) => (x.id === s.id ? { ...x, prefer: (e.target.value || undefined) as 'am' | 'pm' | undefined } : x)) }))}
+                  >
+                    <option value="">どちらでも</option>
+                    <option value="am">午前</option>
+                    <option value="pm">午後</option>
+                  </select>
+                </label>
+              ))}
+            </div>
+          </CondRow>
+        </div>
+      </section>
+
+      <section className="card">
+        <h2>必ず守る条件</h2>
+        <p className="hint">次の条件は、いつも守ります。守れないときは、自動作成の結果に「重なり」として出ます。</p>
+        <ul className="must-list">
+          <li>教員とクラスが同じ時限に重ならない</li>
+          <li>勤務時間外のコマに入れない</li>
+          <li>固定したコマを守る</li>
+          <li>同じ教科を1日に2回入れない（授業の画面で「同日可」にしたものを除く）</li>
+          <li>会議の参加者に、同じ時限の授業を入れない</li>
+          <li>特別教室を、同じ時限に使える数より多く使わない（{roomLessons ? `${roomLessons}件の授業が特別教室を使います` : '特別教室は基本設定で登録します'}）</li>
+          <li>2時間続きの授業は、同じ日の続いた2コマに置く（{doubleLessons ? `${doubleLessons}件の授業にあります` : '授業の画面で回数を入れます'}）</li>
+        </ul>
+      </section>
+    </div>
+  );
+}

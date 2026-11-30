@@ -14,6 +14,7 @@ export function validate(data: SchoolData): Issue[] {
   const teacherName = new Map(data.teachers.map((t) => [t.id, t.name]));
   const className = new Map(data.classes.map((c) => [c.id, c.name]));
   const subjectName = new Map(data.subjects.map((s) => [s.id, s.name]));
+  const roomById = new Map(data.rooms.map((r) => [r.id, r]));
   const err = (message: string) => issues.push({ level: 'error', message });
   const warn = (message: string) => issues.push({ level: 'warning', message });
 
@@ -49,6 +50,25 @@ export function validate(data: SchoolData): Issue[] {
     if (l.perWeek <= 0) warn(`${label}：週の回数が0です。`);
     if (l.fixed.length > l.perWeek) err(`${label}：固定したコマ（${l.fixed.length}）が週の回数（${l.perWeek}）より多くなっています。`);
     checkCommonTime(label, l.teacherIds, l.perWeek, l.fixed);
+    const dbl = l.doubles ?? 0;
+    if (dbl * 2 > l.perWeek) err(`${label}：2時間続きが${dbl}回（${dbl * 2}コマ）あり、週の回数（${l.perWeek}）を超えています。`);
+    else if (dbl > 0) {
+      let pairs = 0;
+      settings.periodsPerDay.forEach((n, d) => {
+        for (let p = 0; p + 1 < n; p++) if (l.teacherIds.every((t) => !unavailable.get(t)?.has(`${d}-${p}`) && !unavailable.get(t)?.has(`${d}-${p + 1}`))) pairs++;
+      });
+      if (pairs === 0) err(`${label}：担当教員が全員そろって2コマ続けて勤務している時間がなく、2時間続きを置けません。`);
+    }
+    if (l.roomId && !roomById.has(l.roomId)) warn(`${label}：特別教室が見つかりません。授業の画面で選び直してください。`);
+  }
+
+  // 特別教室の使用数
+  const roomUse = new Map<string, number>();
+  for (const l of data.lessons) if (l.roomId) roomUse.set(l.roomId, (roomUse.get(l.roomId) ?? 0) + l.perWeek);
+  for (const r of data.rooms) {
+    const used = roomUse.get(r.id) ?? 0;
+    if (r.capacity <= 0 && used > 0) err(`${r.name}：同じ時限に使える数が0なので、この教室を使う授業を置けません。`);
+    else if (used > r.capacity * totalSlots) err(`${r.name}：使う授業が週${used}コマあり、${r.capacity}つずつでは週${r.capacity * totalSlots}コマまでしか入りません。`);
   }
   for (const m of data.meetings) {
     const label = `会議「${m.name}」`;

@@ -57,6 +57,54 @@ export function SettingsTab({ data, update }: TabProps) {
       </section>
 
       <section className="card">
+        <h2>特別教室</h2>
+        <p className="hint">理科室・音楽室・体育館など、同じ時限に使える授業の数が限られる場所です。授業の画面で、使う教室を選びます。</p>
+        {data.rooms.length > 0 && (
+          <table className="grid-table compact">
+            <thead>
+              <tr>
+                <th>教室名</th>
+                <th className="num">同じ時限に使える数</th>
+                <th className="num">使う授業</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.rooms.map((r) => {
+                const used = data.lessons.filter((l) => l.roomId === r.id);
+                const setR = (patch: Partial<typeof r>) => update((d) => ({ ...d, rooms: d.rooms.map((x) => (x.id === r.id ? { ...x, ...patch } : x)) }));
+                return (
+                  <tr key={r.id}>
+                    <td>
+                      <input value={r.name} onChange={(e) => setR({ name: e.target.value })} aria-label="教室名" />
+                    </td>
+                    <td className="num">
+                      <input type="number" className="tiny" min={0} max={20} value={r.capacity} onChange={(e) => setR({ capacity: Math.max(0, Number(e.target.value)) })} aria-label={`${r.name}を同じ時限に使える数`} />
+                    </td>
+                    <td className="num">{used.length ? `${used.length}件・週${used.reduce((a, l) => a + l.perWeek, 0)}コマ` : 'なし'}</td>
+                    <td>
+                      <button
+                        type="button"
+                        className="del"
+                        aria-label={`${r.name}を削除`}
+                        title="削除（使っている授業は教室なしになります）"
+                        onClick={() => update((d) => ({ ...d, rooms: d.rooms.filter((x) => x.id !== r.id), lessons: d.lessons.map((l) => (l.roomId === r.id ? { ...l, roomId: undefined } : l)) }))}
+                      >
+                        ×
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+        <button type="button" onClick={() => update((d) => ({ ...d, rooms: [...d.rooms, { id: newId('r'), name: '新しい教室', capacity: 1 }] }))}>
+          ＋特別教室を追加
+        </button>
+      </section>
+
+      <section className="card">
         <h2>教科</h2>
         <p className="hint">「略称」は時間割の表に出る短い名前です。</p>
         <table className="grid-table compact">

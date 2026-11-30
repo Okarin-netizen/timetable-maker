@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { SchoolData } from '../model/types';
 import { validate } from '../model/validate';
 import type { ConflictInfo, SolveProgress, SolveResult } from '../solver/solver';
+import type { SoftViolation } from '../solver/soft';
+import { findSoftViolations } from '../solver/soft';
 import SolverWorker from '../solver/worker?worker&inline';
 import type { TabProps } from './common';
 import { classesLabel } from './labels';
@@ -18,9 +20,64 @@ export function describeConflict(c: ConflictInfo, data: SchoolData): string {
     return m ? `会議「${m.name}」` : '?';
   };
   const when = c.slot.period >= 0 ? `${data.settings.days[c.slot.day]}${c.slot.period + 1}` : `${data.settings.days[c.slot.day]}曜`;
+  if (c.kind === 'room') {
+    const r = data.rooms.find((x) => x.id === c.resourceId);
+    return `${r?.name ?? '特別教室'}：${when}に${c.activityIds.length}つの授業が入り、使える数（${r?.capacity ?? '?'}）を超えています（${c.activityIds.map(what).join('、')}）。`;
+  }
   if (c.kind === 'sameDay') return `${cl?.name}：${when}に同じ教科が2回入っています（${c.activityIds.map(what).join('、')}）。`;
   if (c.activityIds.length === 1) return `${t?.name}：${when}は勤務時間外ですが、${what(c.activityIds[0])}が入っています。`;
   return `${t?.name ?? cl?.name}：${when}に${c.activityIds.map(what).join('と')}が重なっています。`;
+}
+
+/** できれば守る条件の違反を、1行の文にする。 */
+export function describeSoft(v: SoftViolation, data: SchoolData): string {
+  const day = `${data.settings.days[v.day]}曜`;
+  const t = data.teachers.find((x) => x.id === v.resourceId);
+  const l = data.lessons.find((x) => x.id === v.resourceId);
+  const lesson = l ? `${data.subjects.find((s) => s.id === l.subjectId)?.name ?? '?'}（${classesLabel(l.classIds, data)}）` : '';
+  switch (v.kind) {
+    case 'maxPerDay':
+      return `${t?.name}：${day}の授業が上限（${data.soft.maxPerDay.limit}コマ）より${v.amount}コマ多い`;
+    case 'maxConsecutive':
+      return `${t?.name}：${day}に、上限（${data.soft.maxConsecutive.limit}コマ）を${v.amount}コマ超えて続けて授業`;
+    case 'spread':
+      return `${lesson}：${day}と${data.settings.days[v.day + 1]}曜の続いた日に入っている`;
+    case 'prefer': {
+      const pref = data.subjects.find((s) => s.id === l?.subjectId)?.prefer;
+      return `${lesson}：${day}に${pref === 'am' ? '午後' : '午前'}の授業が${v.amount}コマ（希望は${pref === 'am' ? '午前' : '午後'}）`;
+    }
+  }
+}
+
+const SOFT_LABEL: Record<SoftViolation['kind'], string> = {
+  maxPerDay: '教員の1日の授業数',
+  maxConsecutive: '教員の連続授業',
+  spread: '週の中で散らす',
+  prefer: '教科の午前・午後',
+};
+
+/** できれば守る条件の違反を、条件ごとにまとめて見せる。 */
+export function SoftReport({ data, list }: { data: SchoolData; list: SoftViolation[] }) {
+  if (list.length === 0) return <p className="ok-line">できれば守る条件も、すべて守れています。</p>;
+  const groups = (Object.keys(SOFT_LABEL) as SoftViolation['kind'][]).map((k) => ({ k, items: list.filter((v) => v.kind === k) })).filter((g) => g.items.length);
+  return (
+    <details className="issues soft">
+      <summary>できれば守る条件で、守れなかったところが{list.length}か所あります</summary>
+      {groups.map((g) => (
+        <div key={g.k} className="soft-group">
+          <h4>
+            {SOFT_LABEL[g.k]}（{g.items.length}か所）
+          </h4>
+          <ul>
+            {g.items.slice(0, 40).map((v, i) => (
+              <li key={i}>{describeSoft(v, data)}</li>
+            ))}
+            {g.items.length > 40 && <li>ほか{g.items.length - 40}か所</li>}
+          </ul>
+        </div>
+      ))}
+    </details>
+  );
 }
 
 export function GenerateTab({ data, update, onShow }: TabProps & { onShow: () => void }) {
@@ -43,7 +100,7 @@ export function GenerateTab({ data, update, onShow }: TabProps & { onShow: () =>
       if (e.data.type === 'done') {
         const result: SolveResult = e.data.result;
         setState({ phase: 'done', result });
-        update((d) => ({ ...d, timetable: { placements: result.placements, createdAt: new Date().toISOString(), conflicts: result.conflicts } }));
+        update((d) => ({ ...d, timetable: { placements: result.placements, createdAt: new Date().toISOString(), conflicts: result.conflicts, softPenalty: result.softPenalty } }));
         w.terminate();
         worker.current = null;
       }
@@ -56,6 +113,8 @@ export function GenerateTab({ data, update, onShow }: TabProps & { onShow: () =>
     setState({ phase: 'idle' });
   };
 
+  const softOn = (Object.keys(SOFT_LABEL) as SoftViolation['kind'][]).filter((k) => data.soft[k].on).map((k) => SOFT_LABEL[k]);
+  const doneSoft = state.phase === 'done' ? findSoftViolations(data, state.result.placements).list : [];
   const lessonCount = data.lessons.reduce((a, l) => a + l.perWeek, 0) + data.meetings.reduce((a, m) => a + m.perWeek, 0);
 
   return (
@@ -69,7 +128,10 @@ export function GenerateTab({ data, update, onShow }: TabProps & { onShow: () =>
           <li>固定したコマを守る</li>
           <li>同じ教科を1日に2回入れない</li>
           <li>会議の参加者に授業を入れない</li>
+          {data.rooms.length > 0 && <li>特別教室の数を超えない</li>}
+          {data.lessons.some((l) => l.doubles) && <li>2時間続きを続いた2コマに置く</li>}
         </ul>
+        {softOn.length > 0 && <p className="hint">そのうえで、できれば守る条件（{softOn.join('、')}）の違反をできるだけ減らします。</p>}
         <div className="btn-row">
           <label className="inline">
             最長
@@ -98,16 +160,22 @@ export function GenerateTab({ data, update, onShow }: TabProps & { onShow: () =>
             <div className="spinner" aria-hidden />
             <span>
               作成中…
-              {state.progress && `残りの重なり ${state.progress.bestConflicts}／経過 ${(state.progress.elapsedMs / 1000).toFixed(0)}秒`}
+              {state.progress &&
+                (state.progress.phase === 'hard'
+                  ? `重なりをなくしています。残り ${state.progress.bestConflicts}／経過 ${(state.progress.elapsedMs / 1000).toFixed(0)}秒`
+                  : `重なりはなくなりました。できれば守る条件を整えています（違反の点数 ${state.progress.softPenalty}）／経過 ${(state.progress.elapsedMs / 1000).toFixed(0)}秒`)}
             </span>
           </div>
         )}
         {state.phase === 'done' && (
           <div className={`result ${state.result.conflicts === 0 ? 'ok' : 'bad'}`}>
             {state.result.conflicts === 0 ? (
+              <>
               <p>
                 <strong>できました。</strong>必ず守る条件をすべて満たしています（{(state.result.elapsedMs / 1000).toFixed(1)}秒）。
               </p>
+              <SoftReport data={data} list={doneSoft} />
+              </>
             ) : (
               <>
                 <p>
