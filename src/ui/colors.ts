@@ -31,9 +31,10 @@ const NAMES: [RegExp, number][] = [
   [/技術|家庭/, 22],
 ];
 
+/** 教科の色相（0〜359）。決まった色がなければ、教科名から毎回同じ色を作る。 */
 export function subjectHue(data: SchoolData, id?: string): number | undefined {
   if (!id) return undefined;
-  if (id in KNOWN) return KNOWN[id];
+  if (Object.prototype.hasOwnProperty.call(KNOWN, id)) return KNOWN[id];
   const s = data.subjects.find((x) => x.id === id);
   if (!s) return undefined;
   for (const [re, h] of NAMES) if (re.test(s.name)) return h;

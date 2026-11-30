@@ -1,7 +1,10 @@
 // 時間割を Excel の表にする。全体表（教員）、クラス一覧、教員別、クラス別の4枚。
-import type { SchoolData, SlotPos } from '../model/types';
-import { classesLabel } from '../ui/labels';
+import type { SchoolData } from '../model/types';
 import { subjectHue } from '../ui/colors';
+import type { CellEntry } from '../ui/cells';
+import { buildCellIndex, lessonCount, sortClasses, weekSlots } from '../ui/cells';
+import { dateStamp } from '../model/dates';
+import { downloadBlob } from '../state/download';
 import type { BorderWeight, Cell, CellStyle, Sheet } from './xlsx';
 import { buildXlsx } from './xlsx';
 
@@ -22,40 +25,27 @@ interface Item {
   fill?: string;
 }
 
+/** 会議のコマの塗り。 */
+const MEETING_FILL = 'E4E8E6';
+/** 時限のないコマ（その曜日の時限数より後）の塗り。 */
+const NO_PERIOD_FILL = 'E4E8E6';
+/** 重なったコマの塗り。 */
+const CLASH_FILL = 'FDE7E4';
+/** 勤務時間外のコマの塗り。 */
+const OFF_FILL = 'D9D9D9';
+
+/** 画面の表と同じ中身に、教科の色の塗りを付ける。 */
 function indexOf(data: SchoolData) {
-  const placements = data.timetable?.placements ?? {};
-  const byTeacher = new Map<string, Item[]>();
-  const byClass = new Map<string, Item[]>();
-  const push = (m: Map<string, Item[]>, k: string, it: Item) => {
-    const v = m.get(k);
-    if (v) v.push(it);
-    else m.set(k, [it]);
-  };
-  const sub = new Map(data.subjects.map((s) => [s.id, s]));
-  const tName = new Map(data.teachers.map((t) => [t.id, t.name]));
-  for (const l of data.lessons) {
-    const short = sub.get(l.subjectId)?.short ?? '?';
-    const cls = l.code || classesLabel(l.classIds, data);
-    const fill = hueFill(subjectHue(data, l.subjectId));
-    for (const p of placements[l.id] ?? []) {
-      const k = `${p.day}-${p.period}`;
-      for (const t of l.teacherIds) push(byTeacher, `${t}|${k}`, { top: cls, bottom: short, fill });
-      const who = l.teacherIds.length > 3 ? `教員${l.teacherIds.length}名` : l.teacherIds.map((t) => tName.get(t) ?? '').join('・');
-      for (const c of l.classIds) push(byClass, `${c}|${k}`, { top: short, bottom: who, fill });
-    }
-  }
-  for (const m of data.meetings) {
-    for (const p of placements[m.id] ?? []) for (const t of m.teacherIds) push(byTeacher, `${t}|${p.day}-${p.period}`, { top: '', bottom: m.short || m.name, fill: 'E4E8E6' });
-  }
-  return { byTeacher, byClass };
+  const index = buildCellIndex(data);
+  const toItems = (m: Map<string, CellEntry[]>) =>
+    new Map([...m].map(([k, entries]) => [k, entries.map((e): Item => ({ top: e.top, bottom: e.bottom, fill: e.meeting ? MEETING_FILL : hueFill(subjectHue(data, e.subjectId)) }))]));
+  return { index, byTeacher: toItems(index.byTeacher), byClass: toItems(index.byClass) };
 }
 
 const join = (items: Item[] | undefined, key: 'top' | 'bottom') => (items ?? []).map((i) => i[key]).filter(Boolean).join('/');
 
-/** 曜日×時限の列の並び。 */
-function slots(data: SchoolData): SlotPos[] {
-  return data.settings.days.flatMap((_, d) => Array.from({ length: data.settings.periodsPerDay[d] }, (_, p) => ({ day: d, period: p })));
-}
+/** コマの塗り：重なりは赤、そうでなければ教科の色、空きで勤務時間外なら灰色。 */
+const fillOf = (items: Item[] | undefined, off: boolean) => ((items?.length ?? 0) > 1 ? CLASH_FILL : items?.[0]?.fill ?? (off ? OFF_FILL : undefined));
 
 /**
  * 行が「名前」で、列が曜日×時限の大きな表（全体表・クラス一覧）。
@@ -69,7 +59,7 @@ function bigSheet(
   withGroup: boolean,
   withCount: boolean,
 ): Sheet {
-  const S = slots(data);
+  const S = weekSlots(data);
   const lead = (withGroup ? 1 : 0) + 1 + (withCount ? 1 : 0);
   const out: Cell[][] = [];
   const merges: Sheet['merges'] = [];
@@ -133,8 +123,7 @@ function bigSheet(
     S.forEach((p, si) => {
       const k = `${p.day}-${p.period}`;
       const items = row.items(k);
-      const clash = (items?.length ?? 0) > 1;
-      const fill = clash ? 'FDE7E4' : items?.[0]?.fill ?? (row.off?.(k) ? 'D9D9D9' : undefined);
+      const fill = fillOf(items, !!row.off?.(k));
       const left: BorderWeight = dayStart(si) ? 'thick' : 'thin';
       r1.push({ v: join(items, 'top') || null, s: { align: 'center', size: 9, fill, border: { top: topW, left, right: 'thin' } } });
       r2.push({ v: join(items, 'bottom') || null, s: { align: 'center', size: 9, bold: true, fill, border: { bottom: 'thin', left, right: 'thin' } } });
@@ -172,13 +161,13 @@ function smallSheets(data: SchoolData, name: string, entries: { title: string; i
       merges.push({ r1: out.length, c1: 0, r2: out.length + 1, c2: 0 });
       s.days.forEach((_, d) => {
         if (p >= s.periodsPerDay[d]) {
-          r1.push({ v: null, s: { fill: 'E4E8E6', border: { top: 'thin', left: 'thin', right: 'thin' } } });
-          r2.push({ v: null, s: { fill: 'E4E8E6', border: { bottom: 'thin', left: 'thin', right: 'thin' } } });
+          r1.push({ v: null, s: { fill: NO_PERIOD_FILL, border: { top: 'thin', left: 'thin', right: 'thin' } } });
+          r2.push({ v: null, s: { fill: NO_PERIOD_FILL, border: { bottom: 'thin', left: 'thin', right: 'thin' } } });
           return;
         }
         const k = `${d}-${p}`;
         const items = e.items(k);
-        const fill = (items?.length ?? 0) > 1 ? 'FDE7E4' : items?.[0]?.fill ?? (e.off?.(k) ? 'D9D9D9' : undefined);
+        const fill = fillOf(items, !!e.off?.(k));
         r1.push({ v: join(items, 'top') || null, s: { align: 'center', bold: true, size: 14, fill, border: { top: 'thin', left: 'thin', right: 'thin' } } });
         r2.push({ v: join(items, 'bottom') || null, s: { align: 'center', size: 10, fill, wrap: true, border: { bottom: 'thin', left: 'thin', right: 'thin' } } });
       });
@@ -192,31 +181,30 @@ function smallSheets(data: SchoolData, name: string, entries: { title: string; i
 }
 
 export function timetableSheets(data: SchoolData): Sheet[] {
-  const { byTeacher, byClass } = indexOf(data);
-  const S = slots(data);
+  const { index, byTeacher, byClass } = indexOf(data);
   const school = data.settings.schoolName || '時間割';
   const off = new Map(data.teachers.map((t) => [t.id, new Set(t.unavailable)]));
-  const sortedClasses = [...data.classes].sort((a, b) => a.grade - b.grade || (a.kind === b.kind ? 0 : a.kind === 'regular' ? -1 : 1));
+  const sortedClasses = sortClasses(data.classes);
   const teacherRows = data.teachers.map((t) => ({
     label: t.name,
     group: t.group,
-    count: S.filter((p) => byTeacher.get(`${t.id}|${p.day}-${p.period}`)?.some((i) => i.top !== '')).length,
+    count: lessonCount(index, data, t.id),
     items: (k: string) => byTeacher.get(`${t.id}|${k}`),
     off: (k: string) => !!off.get(t.id)?.has(k),
   }));
   const classRows = sortedClasses.map((c) => ({ label: c.name, items: (k: string) => byClass.get(`${c.id}|${k}`) }));
   return [
-    bigSheet(data, '全体表', `${school}　全体表`, teacherRows, true, true),
-    bigSheet(data, 'クラス一覧', `${school}　クラス一覧`, classRows, false, false),
+    bigSheet(data, '全体表', `${school}\u3000全体表`, teacherRows, true, true),
+    bigSheet(data, 'クラス一覧', `${school}\u3000クラス一覧`, classRows, false, false),
     smallSheets(
       data,
       '教員別',
-      data.teachers.map((t) => ({ title: `${t.name} 先生　${school}`, items: (k) => byTeacher.get(`${t.id}|${k}`), off: (k) => !!off.get(t.id)?.has(k) })),
+      data.teachers.map((t) => ({ title: `${t.name} 先生\u3000${school}`, items: (k) => byTeacher.get(`${t.id}|${k}`), off: (k) => !!off.get(t.id)?.has(k) })),
     ),
     smallSheets(
       data,
       'クラス別',
-      sortedClasses.map((c) => ({ title: `${c.name}　${school}`, items: (k) => byClass.get(`${c.id}|${k}`) })),
+      sortedClasses.map((c) => ({ title: `${c.name}\u3000${school}`, items: (k) => byClass.get(`${c.id}|${k}`) })),
     ),
   ];
 }
@@ -225,20 +213,7 @@ export function timetableXlsx(data: SchoolData): Uint8Array {
   return buildXlsx(timetableSheets(data));
 }
 
-export function downloadBytes(bytes: Uint8Array, filename: string, type: string) {
-  const blob = new Blob([bytes], { type });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
 export function downloadTimetableXlsx(data: SchoolData) {
-  const d = new Date();
-  const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
-  downloadBytes(timetableXlsx(data), `${data.settings.schoolName || '時間割'}_時間割_${stamp}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  const blob = new Blob([timetableXlsx(data)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  downloadBlob(blob, `${data.settings.schoolName || '時間割'}_時間割_${dateStamp()}.xlsx`);
 }

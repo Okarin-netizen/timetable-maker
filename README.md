@@ -39,9 +39,9 @@ npm run build   # dist/index.html に1つのHTMLファイルとしてまとめ�
 
 ## 構成
 
-- `src/model/` データの形（`types.ts`）、サンプル（`sample.ts`）、作成前の点検（`validate.ts`）、手直し（`edit.ts`）、Excel からの貼り付け（`paste.ts`）
-- `src/solver/` 自動作成（`solver.ts`）、できれば守る条件の点検（`soft.ts`）。画面が固まらないよう Web Worker（`worker.ts`）で動かす
-- `src/ui/` 画面
+- `src/model/` データの形（`types.ts`）、サンプル（`sample.ts`）、作成前の点検（`validate.ts`）、自動作成・点検・手直しでそろえる判断（`rules.ts`、同じ日に2回など）、手直し（`edit.ts`）、案（`drafts.ts`）、Excel からの貼り付け（`paste.ts`）、ほかのデータの取り込み（`importer.ts`）、曜日を消したときのずれ直し（`week.ts`）
+- `src/solver/` 自動作成（`solver.ts`）、必ず守る条件の点検（`conflicts.ts`）、できれば守る条件の点検（`soft.ts`）。画面が固まらないよう Web Worker（`worker.ts`）で動かす
+- `src/ui/` 画面。表の1コマの中身（`cells.ts`）は画面と Excel の書き出しで共有する。点検の結果を文にする（`describe.ts`）
 - `src/state/` ブラウザ内への保存とファイルの読み書き
 - `src/export/` Excel（.xlsx）の書き出し。外部のライブラリを使わずに作る
 

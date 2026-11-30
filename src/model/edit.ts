@@ -1,16 +1,18 @@
 // 時間割の手直し（コマを動かす・入れ替える・固定する）。画面から使う、副作用のない関数。
 import type { SchoolData, SlotPos, Timetable } from './types';
-import { slotKey } from './types';
-import { findConflicts } from '../solver/solver';
+import { parseSlotKey, slotKey } from './types';
+import { doublesOf, sameDayAllowedMap, sameDayOk } from './rules';
+import { findConflicts } from '../solver/conflicts';
 
 type Placements = Record<string, SlotPos[]>;
 
 const same = (a: SlotPos, b: SlotPos) => a.day === b.day && a.period === b.period;
 const has = (list: SlotPos[] | undefined, p: SlotPos) => !!list?.some((q) => same(q, p));
+const byTime = (a: SlotPos, b: SlotPos) => a.day - b.day || a.period - b.period;
 
 function doublesOfId(data: SchoolData, id: string): number {
   const l = data.lessons.find((x) => x.id === id);
-  return l ? Math.max(0, Math.min(l.doubles ?? 0, Math.floor(l.perWeek / 2))) : 0;
+  return l ? doublesOf(l) : 0;
 }
 
 /** その授業・会議の、pos を含むひとかたまり（2時間続きなら続いた2コマ、ほかは1コマ）。 */
@@ -94,7 +96,7 @@ export function moveBlock(data: SchoolData, tt: Timetable, id: string, from: Slo
     const next: Placements = { ...placements };
     const replace = (aid: string, olds: SlotPos[], news: SlotPos[]) => {
       const rest = (next[aid] ?? []).filter((p) => !olds.some((o) => same(o, p)));
-      next[aid] = [...rest, ...news].sort((a, b) => a.day - b.day || a.period - b.period);
+      next[aid] = [...rest, ...news].sort(byTime);
     };
     replace(id, block, target);
     let swapped: MoveResult['swapped'];
@@ -166,49 +168,48 @@ export function conflictDelta(data: SchoolData, index: OccIndex, before: Placeme
   }
   const capOf = new Map(data.rooms.map((r) => [r.id, r.capacity]));
   const off = new Map(data.teachers.map((t) => [t.id, new Set(t.unavailable)]));
+  const allowed = sameDayAllowedMap(data);
+  const subjects = new Set(data.subjects.map((x) => x.id));
+  const hasDoubles = (id: string) => doublesOfId(data, id) > 0;
+  /** 授業・会議 id が、索引のキー（種類 t/c/r と id）の教員・クラス・特別教室を使うか。 */
+  const uses = (id: string, kind: string, rid: string) => {
+    const r = resourcesOf(data, id);
+    return kind === 't' ? r.teachers.includes(rid) : kind === 'c' ? r.classes.includes(rid) : r.room === rid;
+  };
   const count = (pl: Placements) => {
     let n = 0;
     for (const key of keys) {
       const [kind, rid, slot] = key.split('|');
-      const [d, p] = slot.split('-').map(Number);
-      const at = (index.get(key) ?? []).filter((x) => !moved.includes(x));
-      for (const id of moved) if (has(pl[id], { day: d, period: p }) && resourcesOf(data, id)[kind === 't' ? 'teachers' : 'classes'].includes(rid)) at.push(id);
+      const pos = parseSlotKey(slot);
+      // そのコマにいる授業・会議：動いていないものは索引から、動いたものは pl から
+      const here = (index.get(key) ?? []).filter((x) => !moved.includes(x));
+      for (const id of moved) if (has(pl[id], pos) && uses(id, kind, rid)) here.push(id);
       if (kind === 'r') {
-        const at2 = (index.get(key) ?? []).filter((x) => !moved.includes(x));
-        for (const id of moved) if (has(pl[id], { day: d, period: p }) && resourcesOf(data, id).room === rid) at2.push(id);
-        if (at2.length > (capOf.get(rid) ?? Infinity)) n++;
+        if (here.length > (capOf.get(rid) ?? Infinity)) n++;
         continue;
       }
-      if (at.length > 1) n++;
-      if (kind === 't' && off.get(rid)?.has(slot)) n += at.filter((x) => moved.includes(x)).length;
+      if (here.length > 1) n++;
+      if (kind === 't' && off.get(rid)?.has(slot)) n += here.filter((x) => moved.includes(x)).length;
     }
-    // 同じ教科を同じ日に2回（動いた授業のクラスについて）
+    // 同じ日に2回（findConflicts と同じく、授業はクラス×教科ごと、会議はそれ自身ごとに数える）
     for (const dk of dayKeys) {
       const [id, dayStr] = dk.split('|');
       const day = Number(dayStr);
+      if (allowed.get(id)) continue;
+      const entriesOf = (ids: string[]) => ids.flatMap((x) => (pl[x] ?? []).filter((p) => p.day === day).map((p) => ({ id: x, period: p.period })));
       const l = data.lessons.find((x) => x.id === id);
-      if (!l || l.allowSameDay) continue;
-      for (const c of l.classIds) {
-        const ps: number[] = [];
-        for (const other of data.lessons) {
-          if (other.subjectId !== l.subjectId || !other.classIds.includes(c)) continue;
-          for (const p of pl[other.id] ?? []) if (p.day === day) ps.push(p.period);
+      if (l && subjects.has(l.subjectId) && l.classIds.length > 0) {
+        for (const c of l.classIds) {
+          const group = data.lessons.filter((o) => o.subjectId === l.subjectId && o.classIds.includes(c) && !allowed.get(o.id)).map((o) => o.id);
+          if (!sameDayOk(entriesOf(group), hasDoubles)) n++;
         }
-        const dbl = Math.max(0, Math.min(l.doubles ?? 0, Math.floor(l.perWeek / 2)));
-        const ok = ps.length <= 1 || (ps.length === 2 && dbl > 0 && Math.abs(ps[0] - ps[1]) === 1);
-        if (!ok) n++;
-      }
+      } else if (!sameDayOk(entriesOf([id]), hasDoubles)) n++;
     }
     return n;
   };
   const b = count(before);
   const a = count(after);
   return { after: a, delta: a - b };
-}
-
-/** 動かした結果、そのコマに関わる重なりがいくつあるか。 */
-export function conflictsInvolving(data: SchoolData, placements: Placements, ids: string[]): number {
-  return findConflicts(data, placements).filter((c) => c.activityIds.some((a) => ids.includes(a))).length;
 }
 
 export type TargetState = 'ok' | 'swap' | 'bad' | 'none';
@@ -377,7 +378,7 @@ export function suggestChains(
   for (const [key, c] of bestByTarget) {
     // 差分での見積もりを、全体の点検で確かめる
     if (findConflicts(data, c.placements).length > baseConflicts) continue;
-    out.push({ target: parseKey(key), steps: stepsOf(base, c.placements, c.moved), placements: c.placements, softPenalty: opts.softScore ? opts.softScore(c.placements) : 0 });
+    out.push({ target: parseSlotKey(key), steps: stepsOf(base, c.placements, c.moved), placements: c.placements, softPenalty: opts.softScore ? opts.softScore(c.placements) : 0 });
   }
   out.sort((a, b) => a.softPenalty - b.softPenalty || a.steps.length - b.steps.length || a.target.day - b.target.day || a.target.period - b.target.period);
   return out.slice(0, limit);
@@ -389,8 +390,3 @@ function lockAll(locked: Record<string, SlotPos[]> | undefined, placements: Plac
   for (const id of ids) out[id] = [...(out[id] ?? []), ...(placements[id] ?? [])];
   return out;
 }
-
-const parseKey = (k: string): SlotPos => {
-  const [day, period] = k.split('-').map(Number);
-  return { day, period };
-};

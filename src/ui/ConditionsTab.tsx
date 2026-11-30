@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Importance, SoftRules } from '../model/types';
 import type { TabProps } from './common';
+import { toCount } from './common';
 import { chipStyle, subjectHue } from './colors';
 
 const IMPORTANCE: [Importance, string][] = [
@@ -67,14 +68,14 @@ export function ConditionsTab({ data, update }: TabProps) {
           <CondRow {...rowProps('maxPerDay')} title="教員の1日の授業数" desc="1日に受け持つ授業がこの数を超えないようにします。会議は数えません。">
             <label className="inline">
               1日
-              <input type="number" className="tiny" min={1} max={maxPeriods} value={soft.maxPerDay.limit} disabled={!soft.maxPerDay.on} onChange={(e) => set('maxPerDay', { limit: Math.max(1, Number(e.target.value)) })} />
+              <input type="number" className="tiny" min={1} max={maxPeriods} value={soft.maxPerDay.limit} disabled={!soft.maxPerDay.on} onChange={(e) => set('maxPerDay', { limit: toCount(e.target.value, 1) })} />
               コマまで
             </label>
           </CondRow>
           <CondRow {...rowProps('maxConsecutive')} title="教員の連続授業" desc="空き時間なしで続けて受け持つ授業が、この数を超えないようにします。">
             <label className="inline">
               続けて
-              <input type="number" className="tiny" min={1} max={maxPeriods} value={soft.maxConsecutive.limit} disabled={!soft.maxConsecutive.on} onChange={(e) => set('maxConsecutive', { limit: Math.max(1, Number(e.target.value)) })} />
+              <input type="number" className="tiny" min={1} max={maxPeriods} value={soft.maxConsecutive.limit} disabled={!soft.maxConsecutive.on} onChange={(e) => set('maxConsecutive', { limit: toCount(e.target.value, 1) })} />
               コマまで
             </label>
           </CondRow>
@@ -82,7 +83,7 @@ export function ConditionsTab({ data, update }: TabProps) {
           <CondRow {...rowProps('prefer')} title="教科の午前・午後" desc="下で選んだ教科を、午前または午後に寄せます。">
             <label className="inline">
               午前は
-              <input type="number" className="tiny" min={1} max={maxPeriods} value={soft.prefer.amPeriods} disabled={!soft.prefer.on} onChange={(e) => set('prefer', { amPeriods: Math.max(1, Number(e.target.value)) })} />
+              <input type="number" className="tiny" min={1} max={maxPeriods} value={soft.prefer.amPeriods} disabled={!soft.prefer.on} onChange={(e) => set('prefer', { amPeriods: toCount(e.target.value, 1) })} />
               時限目まで
             </label>
             <div className="prefer-grid">

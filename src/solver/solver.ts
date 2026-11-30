@@ -1,11 +1,15 @@
 // 時間割の自動作成。サーバーは使わず、ブラウザ内で動く。
-// 第1段階：「必ず守る」条件（教員・クラスの重なりなし、勤務時間外に入れない、固定コマ、
+// 前半：「必ず守る」条件（教員・クラスの重なりなし、勤務時間外に入れない、固定コマ、
 //   同じ教科を1日2回入れない、特別教室の定員）の違反数を、局所探索（タブー探索＋交換）で0まで減らす。
-// 第2段階：必ず守る条件を保ったまま、「できれば守る」条件の違反（重要度で重み付け）を減らす。
+// 後半：必ず守る条件を保ったまま、「できれば守る」条件の違反（重要度で重み付け）を減らす。
+// 結果の点検は conflicts.ts（必ず守る条件）と soft.ts（できれば守る条件）で、ここと同じ考え方で数え直す。
 import type { SchoolData, SlotPos } from '../model/types';
-import { slotKey } from '../model/types';
+import { parseSlotKey } from '../model/types';
+import { doublesOf, sameDayAllowedMap } from '../model/rules';
 import { buildSlotGrid } from './slots';
 import { findSoftViolations, softWeights, spreadApplies } from './soft';
+import type { ConflictInfo } from './conflicts';
+import { findConflicts } from './conflicts';
 
 export interface SolveOptions {
   timeLimitMs?: number;
@@ -18,26 +22,19 @@ export interface SolveOptions {
 }
 
 export interface SolveProgress {
+  /** hard：必ず守る条件の違反を減らしている。soft：できれば守る条件の違反を減らしている。 */
   phase: 'hard' | 'soft';
   iterations: number;
+  /** 探索の中で数えている違反の量（重なった数の合計）。 */
   conflicts: number;
   bestConflicts: number;
   softPenalty: number;
   elapsedMs: number;
 }
 
-export type ConflictKind = 'teacher' | 'class' | 'sameDay' | 'room';
-
-export interface ConflictInfo {
-  kind: ConflictKind;
-  slot: SlotPos;
-  /** 重なった教員・クラス・特別教室の id。sameDay のときはクラスの id。 */
-  resourceId: string;
-  activityIds: string[];
-}
-
 export interface SolveResult {
   placements: Record<string, SlotPos[]>;
+  /** 残った必ず守る条件の違反の数（details の数。0ならすべて守れている）。 */
   conflicts: number;
   details: ConflictInfo[];
   softPenalty: number;
@@ -71,9 +68,21 @@ function rng(seed: number) {
   };
 }
 
-/** 2時間続きの回数を、週の回数に収まる範囲にそろえる。 */
-export const doublesOf = (l: { perWeek: number; doubles?: number }) => Math.max(0, Math.min(l.doubles ?? 0, Math.floor(l.perWeek / 2)));
-
+/**
+ * 時間割を自動で作る。
+ *
+ * 中で使う短い名前：
+ * - コマ（slot）は曜日×時限の通し番号 s（0〜S-1）。D は曜日の数。
+ * - 活動（act）は授業と会議をまとめたもの。A はその数。
+ * - 駒（instance）は、活動を置く単位（1コマ、または2時間続きの2コマ）。N はその数。
+ *   駒 i は活動 instAct[i] に属し、長さ instLen[i] で、先頭のコマ slotOf[i] に置かれる。
+ * - cost は必ず守る条件の違反の量、soft はできれば守る条件の違反の点数（重み付き）。
+ *
+ * 進め方：
+ * 1. 置き場所の少ない駒から、違反が増えないコマへ順に置く（初期配置）。
+ * 2. 違反のある駒を選んで、移動か入れ替えで違反を減らす（タブー探索）。cost が 0 になるまで。
+ * 3. cost を 0 のまま保ち、soft を減らす。
+ */
 export function solve(data: SchoolData, opts: SolveOptions = {}): SolveResult {
   const t0 = Date.now();
   const timeLimit = opts.timeLimitMs ?? 120_000;
@@ -106,12 +115,13 @@ export function solve(data: SchoolData, opts: SolveOptions = {}): SolveResult {
   }
   const periodOf = grid.pos.map((p) => p.period);
 
+  // ---- 入力を、番号で引ける配列に直す ----
+
   // 教員ごとの勤務可能なコマ
   const teacherOk: Uint8Array[] = data.teachers.map((t) => {
     const ok = new Uint8Array(S).fill(1);
     for (const k of t.unavailable) {
-      const [d, p] = k.split('-').map(Number);
-      const i = grid.index({ day: d, period: p });
+      const i = grid.index(parseSlotKey(k));
       if (i >= 0) ok[i] = 0;
     }
     return ok;
@@ -121,8 +131,7 @@ export function solve(data: SchoolData, opts: SolveOptions = {}): SolveResult {
     if (!t.preferOff?.length) return null;
     const off = new Uint8Array(S);
     for (const k of t.preferOff) {
-      const [d, p] = k.split('-').map(Number);
-      const i = grid.index({ day: d, period: p });
+      const i = grid.index(parseSlotKey(k));
       if (i >= 0) off[i] = 1;
     }
     return off;
@@ -131,6 +140,7 @@ export function solve(data: SchoolData, opts: SolveOptions = {}): SolveResult {
   const sameDayNext = (s: number) => s + 1 < S && grid.dayOf[s + 1] === grid.dayOf[s];
 
   // 授業と会議を同じ「活動」として扱う。
+  const sameDayAllowed = sameDayAllowedMap(data);
   const preferOf = new Map(data.subjects.map((s) => [s.id, s.prefer]));
   const acts: Activity[] = [];
   const shapes: { singles: number; doubles: number; fixed: number[] }[] = [];
@@ -143,7 +153,7 @@ export function solve(data: SchoolData, opts: SolveOptions = {}): SolveResult {
       classes: l.classIds.map((id) => cIdx.get(id)).filter((x): x is number => x !== undefined),
       room: l.roomId ? rIdx.get(l.roomId) ?? -1 : -1,
       subject: sIdx.get(l.subjectId) ?? -1,
-      allowSameDay: !!l.allowSameDay,
+      allowSameDay: !!sameDayAllowed.get(l.id),
       spread: spreadApplies(l.perWeek),
       prefer: pref === 'am' ? 1 : pref === 'pm' ? 2 : 0,
     });
@@ -158,7 +168,7 @@ export function solve(data: SchoolData, opts: SolveOptions = {}): SolveResult {
       classes: [],
       room: -1,
       subject: -1,
-      allowSameDay: false,
+      allowSameDay: !!sameDayAllowed.get(m.id),
       spread: false,
       prefer: 0,
     });
@@ -186,9 +196,6 @@ export function solve(data: SchoolData, opts: SolveOptions = {}): SolveResult {
       if (sh.doubles && okAt(s, 2)) domain2.push(s);
     }
     if ((sh.singles && !domain1.length) || (sh.doubles && !domain2.length)) impossible.push(a.id);
-    // 勤務できる曜日の数より回数が多いときは、同じ日に2回入るのを認める
-    const dayCount = new Set(domain1.map((s) => grid.dayOf[s])).size;
-    if (sh.singles + sh.doubles > dayCount) a.allowSameDay = true;
 
     const fixed = [...new Set(sh.fixed)].sort((x, y) => x - y);
     let singles = sh.singles;
@@ -227,7 +234,9 @@ export function solve(data: SchoolData, opts: SolveOptions = {}): SolveResult {
   const domOk = new Uint8Array(N * S);
   instDomain.forEach((dom, i) => dom.forEach((s) => (domOk[i * S + s] = 1)));
 
-  // 占有の数え上げ
+  // ---- 各コマの使われ方を数え、違反の量を差分で保つ ----
+
+  // 占有の数え上げ（教員・クラス・特別教室ごとに、各コマに入っている駒の数）
   const tOcc = new Int16Array(T * S);
   const tLes = new Int16Array(T * S); // 授業だけ（できれば守る条件用）
   const cOcc = new Int16Array(C * S);
@@ -402,7 +411,8 @@ export function solve(data: SchoolData, opts: SolveOptions = {}): SolveResult {
     atSlot[s].add(i);
   };
 
-  // 初期配置：置き場所の少ない駒・大きい授業から、増える違反が最も少ないコマへ置く。
+  // ---- 1. 初期配置 ----
+  // 置き場所の少ない駒・大きい授業から、増える違反が最も少ないコマへ置く。
   const order = Array.from({ length: N }, (_, i) => i);
   const weight = (i: number) => {
     const a = acts[instAct[i]];
@@ -518,7 +528,7 @@ export function solve(data: SchoolData, opts: SolveOptions = {}): SolveResult {
     return true;
   };
 
-  // 第1段階：必ず守る条件の違反を0にする
+  // ---- 2. 必ず守る条件の違反を0にする ----
   let bestSlots = Int32Array.from(slotOf);
   let lastImprove = 0;
   const hardLimitAt = t0 + timeLimit;
@@ -553,7 +563,7 @@ export function solve(data: SchoolData, opts: SolveOptions = {}): SolveResult {
   }
   if (cost > bestHard) for (let k = 0; k < N; k++) if (slotOf[k] !== bestSlots[k]) doMove(k, bestSlots[k]);
 
-  // 第2段階：必ず守る条件を崩さずに、できれば守る条件の違反を減らす
+  // ---- 3. 必ず守る条件を崩さずに、できれば守る条件の違反を減らす ----
   if (cost === 0 && softEnabled && movable.length > 0) {
     phase = 'soft';
     trackSoft = true;
@@ -605,82 +615,15 @@ export function solve(data: SchoolData, opts: SolveOptions = {}): SolveResult {
   }
   for (const list of Object.values(placements)) list.sort((x, y) => x.day - y.day || x.period - y.period);
 
+  // 結果の違反は、手直しの画面と同じ点検で数え直す（勤務時間外に置くしかなかった授業なども含めるため）
+  const details = findConflicts(data, placements);
   return {
     placements,
-    conflicts: cost,
-    details: findConflicts(data, placements),
+    conflicts: details.length,
+    details,
     softPenalty: findSoftViolations(data, placements).total,
     iterations: iter,
     elapsedMs: Date.now() - t0,
     impossible,
   };
-}
-
-/** 配置を点検し、必ず守る条件の違反を一覧にする（手直し後の点検にも使う）。 */
-export function findConflicts(data: SchoolData, placements: Record<string, SlotPos[]>): ConflictInfo[] {
-  const out: ConflictInfo[] = [];
-  const tMap = new Map<string, string[]>();
-  const cMap = new Map<string, string[]>();
-  const rMap = new Map<string, string[]>();
-  const add = (m: Map<string, string[]>, k: string, id: string) => {
-    const v = m.get(k);
-    if (v) v.push(id);
-    else m.set(k, [id]);
-  };
-  const D = data.settings.days.length;
-  const items = [
-    ...data.lessons.map((l) => ({ id: l.id, teachers: l.teacherIds, classes: l.classIds, room: l.roomId, subject: l.subjectId as string | null, allowSameDay: !!l.allowSameDay || l.perWeek - doublesOf(l) > D, doubles: doublesOf(l) })),
-    ...data.meetings.map((m) => ({ id: m.id, teachers: m.teacherIds, classes: [] as string[], room: undefined, subject: null, allowSameDay: m.perWeek > D, doubles: 0 })),
-  ];
-  // 同じ日に2回：その日の授業が、続いた1かたまり（2時間続きなら2コマまで）に収まっていなければ違反
-  const sameDay = new Map<string, { ids: string[]; periods: number[] }>();
-  for (const it of items) {
-    for (const p of placements[it.id] ?? []) {
-      const k = slotKey(p);
-      it.teachers.forEach((t) => add(tMap, `${t}|${k}`, it.id));
-      it.classes.forEach((c) => add(cMap, `${c}|${k}`, it.id));
-      if (it.room) add(rMap, `${it.room}|${k}`, it.id);
-      if (!it.allowSameDay && it.subject) {
-        for (const c of it.classes) {
-          const key = `${c}|${it.subject}|${p.day}`;
-          let v = sameDay.get(key);
-          if (!v) sameDay.set(key, (v = { ids: [], periods: [] }));
-          v.ids.push(it.id);
-          v.periods.push(p.period);
-        }
-      }
-    }
-  }
-  const parse = (k: string) => {
-    const [d, p] = k.split('-').map(Number);
-    return { day: d, period: p };
-  };
-  for (const [k, ids] of tMap) if (ids.length > 1) {
-    const [t, s] = k.split('|');
-    out.push({ kind: 'teacher', resourceId: t, slot: parse(s), activityIds: ids });
-  }
-  for (const [k, ids] of cMap) if (ids.length > 1) {
-    const [c, s] = k.split('|');
-    out.push({ kind: 'class', resourceId: c, slot: parse(s), activityIds: ids });
-  }
-  const capOf = new Map(data.rooms.map((r) => [r.id, r.capacity]));
-  for (const [k, ids] of rMap) {
-    const [r, s] = k.split('|');
-    const cap = capOf.get(r);
-    if (cap !== undefined && ids.length > cap) out.push({ kind: 'room', resourceId: r, slot: parse(s), activityIds: ids });
-  }
-  const doublesById = new Map(items.map((it) => [it.id, it.doubles]));
-  for (const [k, v] of sameDay) {
-    if (v.ids.length <= 1) continue;
-    const okPair = v.ids.length === 2 && v.ids[0] === v.ids[1] && (doublesById.get(v.ids[0]) ?? 0) > 0 && Math.abs(v.periods[0] - v.periods[1]) === 1;
-    if (okPair) continue;
-    const [c, , d] = k.split('|');
-    out.push({ kind: 'sameDay', resourceId: c, slot: { day: Number(d), period: -1 }, activityIds: [...new Set(v.ids)] });
-  }
-  // 勤務時間外
-  const unavailable = new Map(data.teachers.map((t) => [t.id, new Set(t.unavailable)]));
-  for (const it of items) for (const p of placements[it.id] ?? []) for (const t of it.teachers) {
-    if (unavailable.get(t)?.has(slotKey(p))) out.push({ kind: 'teacher', resourceId: t, slot: p, activityIds: [it.id] });
-  }
-  return out;
 }

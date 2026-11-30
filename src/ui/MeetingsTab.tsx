@@ -2,9 +2,11 @@ import { Fragment, useMemo, useState } from 'react';
 import type { Meeting } from '../model/types';
 import { newId } from '../model/defaults';
 import { MultiPick } from './MultiPick';
-import { FixedEditor, fixedSummary } from './FixedEditor';
+import { FixedEditor } from './FixedEditor';
 import type { TabProps } from './common';
+import { toCount } from './common';
 import { Help } from './Help';
+import { slotsLabel } from './labels';
 
 export function MeetingsTab({ data, update }: TabProps) {
   const [openId, setOpenId] = useState<string | null>(null);
@@ -51,7 +53,10 @@ export function MeetingsTab({ data, update }: TabProps) {
                   <MultiPick items={teacherItems} value={m.teacherIds} onChange={(v) => set(m.id, { teacherIds: v })} placeholder="教員を選ぶ" summary={(ids) => `${ids.length}名：${ids.map((id) => data.teachers.find((t) => t.id === id)?.name).join('・')}`} />
                 </td>
                 <td className="num">
-                  <input type="number" className="tiny" min={0} max={10} value={m.perWeek} onChange={(e) => set(m.id, { perWeek: Math.max(0, Number(e.target.value)), fixed: m.fixed.slice(0, Math.max(0, Number(e.target.value))) })} />
+                  <input type="number" className="tiny" min={0} max={10} value={m.perWeek} onChange={(e) => {
+                      const n = toCount(e.target.value, 0);
+                      set(m.id, { perWeek: n, fixed: m.fixed.slice(0, n) });
+                    }} />
                 </td>
                 <td>
                   <span className="toggle" role="group" aria-label="時間の決め方">
@@ -69,7 +74,7 @@ export function MeetingsTab({ data, update }: TabProps) {
                       固定する
                     </button>
                   </span>
-                  {m.fixed.length > 0 && <span className="fixed-sum">{fixedSummary(data.settings, m.fixed)}</span>}
+                  {m.fixed.length > 0 && <span className="fixed-sum">{slotsLabel(data.settings, m.fixed)}</span>}
                 </td>
                 <td>
                   <button type="button" className="del" onClick={() => update((d) => ({ ...d, meetings: d.meetings.filter((x) => x.id !== m.id) }))} aria-label="削除" title="削除">

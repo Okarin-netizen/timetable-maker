@@ -1,6 +1,6 @@
 // 自動作成の前に入力を点検し、組めない原因になりそうな矛盾を先に知らせる。
 import type { SchoolData } from './types';
-import { slotKey } from './types';
+import { parseSlotKey, slotKey } from './types';
 
 export interface Issue {
   level: 'error' | 'warning';
@@ -33,8 +33,13 @@ export function validate(data: SchoolData): Issue[] {
   const load = new Map<string, number>();
   for (const l of data.lessons) for (const t of l.teacherIds) load.set(t, (load.get(t) ?? 0) + l.perWeek);
   for (const m of data.meetings) for (const t of m.teacherIds) load.set(t, (load.get(t) ?? 0) + m.perWeek);
+  const inWeek = (k: string) => {
+    const p = parseSlotKey(k);
+    return p.day >= 0 && p.day < settings.days.length && p.period >= 0 && p.period < (settings.periodsPerDay[p.day] ?? 0);
+  };
   for (const t of data.teachers) {
-    const avail = totalSlots - t.unavailable.length;
+    // 時限を減らした後などに残っている、週の外の勤務時間外は数えない
+    const avail = totalSlots - new Set(t.unavailable.filter(inWeek)).size;
     const n = load.get(t.id) ?? 0;
     if (n > avail) err(`${t.name}：担当が週${n}コマあり、勤務できる${avail}コマを超えています。`);
   }
@@ -95,25 +100,23 @@ export function validate(data: SchoolData): Issue[] {
     }
   }
 
-  // 固定コマ同士の重なり
-  const fixedAt = new Map<string, string[]>();
-  const addFixed = (key: string, label: string) => {
-    const v = fixedAt.get(key);
-    if (v) v.push(label);
-    else fixedAt.set(key, [label]);
+  // 固定コマ同士の重なり（同じ名前の教員やクラスがいても取り違えないよう、id で数える）
+  const fixedAt = new Map<string, { who: string; when: string; labels: string[] }>();
+  const addFixed = (id: string, who: string, f: { day: number; period: number }, label: string) => {
+    const key = `${id}|${slotKey(f)}`;
+    let v = fixedAt.get(key);
+    if (!v) fixedAt.set(key, (v = { who, when: `${settings.days[f.day]}${f.period + 1}`, labels: [] }));
+    v.labels.push(label);
   };
-  for (const l of data.lessons) for (const f of l.fixed) {
+  for (const l of data.lessons) {
     const label = describe(l.subjectId, l.classIds);
-    l.teacherIds.forEach((t) => addFixed(`${teacherName.get(t)}|${settings.days[f.day]}${f.period + 1}`, label));
-    l.classIds.forEach((c) => addFixed(`${className.get(c)}|${settings.days[f.day]}${f.period + 1}`, label));
+    for (const f of l.fixed) {
+      l.teacherIds.forEach((t) => addFixed(t, teacherName.get(t) ?? '?', f, label));
+      l.classIds.forEach((c) => addFixed(c, className.get(c) ?? '?', f, label));
+    }
   }
-  for (const m of data.meetings) for (const f of m.fixed) {
-    m.teacherIds.forEach((t) => addFixed(`${teacherName.get(t)}|${settings.days[f.day]}${f.period + 1}`, `会議「${m.name}」`));
-  }
-  for (const [k, labels] of fixedAt) if (labels.length > 1) {
-    const [who, when] = k.split('|');
-    err(`${who}の${when}に、固定したコマが重なっています（${labels.join('、')}）。`);
-  }
+  for (const m of data.meetings) for (const f of m.fixed) m.teacherIds.forEach((t) => addFixed(t, teacherName.get(t) ?? '?', f, `会議「${m.name}」`));
+  for (const { who, when, labels } of fixedAt.values()) if (labels.length > 1) err(`${who}の${when}に、固定したコマが重なっています（${labels.join('、')}）。`);
 
   return issues;
 }

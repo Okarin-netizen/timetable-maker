@@ -1,6 +1,8 @@
 // データはブラウザの中（localStorage）にだけ保存する。外部へは送らない。
 import type { SchoolData } from '../model/types';
 import { emptyData } from '../model/defaults';
+import { clockTime, dateStamp } from '../model/dates';
+import { downloadBlob } from './download';
 
 const KEY = 'timetable-maker:data:v1';
 const KEY_FILE_SAVED = 'timetable-maker:fileSavedAt';
@@ -38,7 +40,7 @@ export function describeSaveAge(marks: SaveMarks, hasData: boolean, now = new Da
   const saved = new Date(marks.fileSavedAt);
   const startOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   const days = Math.round((startOf(now) - startOf(saved)) / 86_400_000);
-  const when = days <= 0 ? `今日 ${saved.getHours()}:${String(saved.getMinutes()).padStart(2, '0')}` : days === 1 ? '昨日' : `${saved.getMonth() + 1}/${saved.getDate()}（${days}日前）`;
+  const when = days <= 0 ? `今日 ${clockTime(saved)}` : days === 1 ? '昨日' : `${saved.getMonth() + 1}/${saved.getDate()}（${days}日前）`;
   const changedAfter = !!marks.changedAt && new Date(marks.changedAt).getTime() > saved.getTime() + 1000;
   if (!changedAfter) return { text: `ファイルへの保存：${when}`, warn: false };
   return { text: `ファイルへの保存：${when}。その後に変更があります`, warn: days >= 3 };
@@ -86,15 +88,6 @@ export function normalize(raw: unknown): SchoolData {
 
 export function downloadJson(data: SchoolData) {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  const d = new Date();
-  const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
-  a.href = url;
-  a.download = `${data.settings.schoolName || '時間割'}_${stamp}.json`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
+  downloadBlob(blob, `${data.settings.schoolName || '時間割'}_${dateStamp()}.json`);
   markFileSaved();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

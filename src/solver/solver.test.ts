@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LARGE_SAMPLE, SMALL_SAMPLE, makeSample } from '../model/sample';
-import { solve, findConflicts } from './solver';
+import { solve } from './solver';
+import { findConflicts } from './conflicts';
 import { findSoftViolations } from './soft';
 
 function summary(opts: typeof SMALL_SAMPLE) {
@@ -57,6 +58,12 @@ describe('会議と固定コマ', () => {
   });
 });
 
+/** 探索の途中の確かめ（256回に1度）を n 回したら止める。時間に左右されずに同じ結果になる。 */
+const stopAfterChecks = (n: number) => {
+  let checks = 0;
+  return () => ++checks > n;
+};
+
 describe('第2段階の条件', () => {
   const small = () => makeSample(SMALL_SAMPLE);
   it('特別教室の定員を超えない', () => {
@@ -102,9 +109,9 @@ describe('第2段階の条件', () => {
   it('教科の午前希望（重要度 高）はほぼ守られる', () => {
     const d = small();
     d.soft.prefer.importance = 'high';
-    const r = solve(d, { timeLimitMs: 20000, softTimeMs: 3000 });
+    // 時間ではなく探索の回数で打ち切り、ほかのテストと同時に動いて遅くなっても結果が変わらないようにする
+    const r = solve(d, { timeLimitMs: 120000, softTimeMs: 120000, shouldStop: stopAfterChecks(100) });
     const prefer = findSoftViolations(d, r.placements).list.filter((v) => v.kind === 'prefer');
-    // 時間で打ち切る探索なので、混み具合によって1か所残ることがある（「ほぼ」）
     expect(prefer.length).toBeLessThanOrEqual(1);
   });
   it('交流授業：特別支援学級が通常学級の体育に同じ時間で入る', () => {

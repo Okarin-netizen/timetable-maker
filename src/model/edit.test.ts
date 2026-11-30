@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SMALL_SAMPLE, makeSample } from './sample';
-import { solve, findConflicts } from '../solver/solver';
+import { solve } from '../solver/solver';
+import { findConflicts } from '../solver/conflicts';
 import { blockAt, lockedCount, moveBlock, pruneLocks, targetStates, toggleLock, withLocksAsFixed } from './edit';
 import type { SchoolData, Timetable } from './types';
 

@@ -65,7 +65,9 @@ const split = (s: string, spaces = false) =>
     .split(spaces ? /[・、,，/／\s]+/ : /[・、,，/／]+/)
     .map((x) => x.trim())
     .filter(Boolean);
+/** 全角の数字も読んで数にする（数字以外の文字は除く）。 */
 const toNum = (s: string) => Number(s.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/[^\d.]/g, ''));
+/** 名前を比べるための形（空白を除き、横棒と全角の数字をそろえる）。 */
 export const norm = (s: string) => s.replace(/\s+/g, '').replace(/[－−ー―]/g, '-').replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
 
 /** 先頭の行が見出しなら飛ばす。 */
@@ -234,7 +236,8 @@ function pasteLessons(rows: string[][], data: SchoolData): PasteResult {
     }
     const perWeek = toNum(per);
     if (!perWeek) return { cells, error: '週の回数が数字になっていません。' };
-    const doubles = Math.min(toNum(dbl) || 0, Math.floor(perWeek / 2));
+    if (!Number.isInteger(perWeek)) return { cells, error: `週の回数「${per}」が整数になっていません。` };
+    const doubles = Math.min(Math.floor(toNum(dbl) || 0), Math.floor(perWeek / 2));
     let roomId: string | undefined;
     if (room) {
       const r = data.rooms.find((x) => norm(x.name) === norm(room));

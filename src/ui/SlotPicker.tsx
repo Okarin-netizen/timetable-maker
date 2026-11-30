@@ -7,8 +7,8 @@ interface Props {
   onToggle: (key: string) => void;
   /** 選ばれたコマの意味（凡例に出す）。 */
   legend: string;
+  /** 選んだコマの印。off：勤務時間外（×）、fixed：固定（●）、prefer：できれば空けたい（△）。 */
   tone?: 'off' | 'fixed' | 'prefer';
-  max?: number;
 }
 
 /** 曜日×時限の表をクリックしてコマを選ぶ。勤務時間外や固定コマの指定に使う。 */
@@ -20,8 +20,8 @@ export function SlotPicker({ settings, selected, onToggle, legend, tone = 'off' 
         <thead>
           <tr>
             <th></th>
-            {settings.days.map((d) => (
-              <th key={d}>{d}</th>
+            {settings.days.map((d, i) => (
+              <th key={i}>{d}</th>
             ))}
           </tr>
         </thead>

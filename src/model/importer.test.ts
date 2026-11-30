@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SMALL_SAMPLE, makeSample } from './sample';
-import { solve, findConflicts } from '../solver/solver';
+import { solve } from '../solver/solver';
+import { findConflicts } from '../solver/conflicts';
 import { importGrid, importPrevious, mergeData } from './importer';
 import { emptyData } from './defaults';
 
