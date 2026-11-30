@@ -12,10 +12,12 @@ interface Props {
   onChange: (ids: string[]) => void;
   placeholder?: string;
   summary?: (ids: string[]) => string;
+  /** ボタンの中身を自前で描く（教科の駒など）。 */
+  render?: (ids: string[]) => React.ReactNode;
 }
 
 /** 複数選択。押すと一覧が開き、チェックで選ぶ。グループ単位でまとめて選べる。 */
-export function MultiPick({ items, value, onChange, placeholder = '選ぶ', summary }: Props) {
+export function MultiPick({ items, value, onChange, placeholder = '選ぶ', summary, render }: Props) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const ref = useRef<HTMLDivElement>(null);
@@ -35,8 +37,8 @@ export function MultiPick({ items, value, onChange, placeholder = '選ぶ', summ
 
   return (
     <div className="multipick" ref={ref}>
-      <button type="button" className={`multipick-btn ${value.length ? '' : 'empty'}`} onClick={() => setOpen(!open)} title={label}>
-        {label}
+      <button type="button" className={`multipick-btn ${value.length ? '' : 'empty'}`} onClick={() => setOpen(!open)} title={label} aria-expanded={open}>
+        {render && value.length ? render(value) : label}
       </button>
       {open && (
         <div className="multipick-pop">

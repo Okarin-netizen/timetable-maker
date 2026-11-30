@@ -53,26 +53,41 @@ export default function App() {
     }
   };
 
+  const counts: Partial<Record<Tab, number>> = {
+    teachers: data.teachers.length,
+    classes: data.classes.length,
+    lessons: data.lessons.length,
+    meetings: data.meetings.length,
+  };
+  const current = TABS.find(([k]) => k === tab)!;
+
   return (
     <div className="app">
-      <header className="app-head no-print">
+      <aside className="rail no-print">
         <div className="brand">
           <span className="logo" aria-hidden>
             時
           </span>
-          <div>
+          <div className="brand-text">
             <h1>時間割づくり</h1>
-            <p>{data.settings.schoolName || '学校名は「基本設定」で入力'}</p>
+            <p>{data.settings.schoolName || '学校名は未設定'}</p>
           </div>
         </div>
-        <div className="head-actions">
-          <span className={`save-state ${saved}`} title="データはこのパソコンのブラウザの中だけに保存され、外部には送られません">
-            {saved === 'ok' ? 'このパソコンに自動保存済み' : '自動保存できませんでした'}
-          </span>
-          <button type="button" onClick={() => downloadJson(data)}>
+        <nav className="steps" role="tablist" aria-label="作成の手順">
+          {TABS.map(([k, label], i) => (
+            <button type="button" role="tab" key={k} aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
+              <span className="step-no">{i + 1}</span>
+              <span className="step-label">{label}</span>
+              {counts[k] !== undefined && <span className="step-count">{counts[k]}</span>}
+              {k === 'timetable' && data.timetable && <span className={`step-dot ${data.timetable.conflicts ? 'bad' : 'ok'}`} aria-label={data.timetable.conflicts ? '重なりあり' : '作成済み'} />}
+            </button>
+          ))}
+        </nav>
+        <div className="rail-foot">
+          <button type="button" className="rail-btn" onClick={() => downloadJson(data)}>
             ファイルに保存
           </button>
-          <button type="button" onClick={() => fileRef.current?.click()}>
+          <button type="button" className="rail-btn" onClick={() => fileRef.current?.click()}>
             ファイルを開く
           </button>
           <input
@@ -87,6 +102,7 @@ export default function App() {
             }}
           />
           <select
+            className="rail-select"
             value=""
             onChange={(e) => {
               const v = e.target.value;
@@ -101,21 +117,13 @@ export default function App() {
             <option value="large">サンプル：40クラス・教員80名</option>
             <option value="new">空のデータから始める</option>
           </select>
+          <p className={`save-state ${saved}`} title="データはこのパソコンのブラウザの中だけに保存され、外部には送られません">
+            {saved === 'ok' ? 'このパソコンに自動保存済み' : '自動保存できませんでした'}
+          </p>
         </div>
-      </header>
-      <nav className="tabs no-print" role="tablist">
-        {TABS.map(([k, label], i) => (
-          <button type="button" role="tab" key={k} aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
-            <span className="step">{i + 1}</span>
-            {label}
-            {k === 'teachers' && <span className="count">{data.teachers.length}</span>}
-            {k === 'classes' && <span className="count">{data.classes.length}</span>}
-            {k === 'lessons' && <span className="count">{data.lessons.length}</span>}
-            {k === 'meetings' && <span className="count">{data.meetings.length}</span>}
-          </button>
-        ))}
-      </nav>
+      </aside>
       <main>
+        <h2 className="page-title no-print">{current[1]}</h2>
         {tab === 'settings' && <SettingsTab data={data} update={update} />}
         {tab === 'teachers' && <TeachersTab data={data} update={update} />}
         {tab === 'classes' && <ClassesTab data={data} update={update} />}

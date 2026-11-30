@@ -3,6 +3,7 @@ import type { SchoolData } from '../model/types';
 import { findConflicts } from '../solver/solver';
 import { describeConflict } from './GenerateTab';
 import { classesLabel } from './labels';
+import { chipStyle, subjectHue } from './colors';
 
 interface Entry {
   top: string;
@@ -44,19 +45,13 @@ function useIndex(data: SchoolData) {
   }, [data]);
 }
 
-const subjectTint = (data: SchoolData, id?: string) => {
-  if (!id) return undefined;
-  const i = data.subjects.findIndex((s) => s.id === id);
-  return i < 0 ? undefined : `hsl(${(i * 47) % 360} 70% var(--tint-l))`;
-};
-
 function Cell({ entries, data, off, dayStart }: { entries?: Entry[]; data: SchoolData; off?: boolean; dayStart?: boolean }) {
   const ds = dayStart ? 'day-start' : '';
   if (!entries || entries.length === 0) return <td className={`tt-cell ${off ? 'off' : ''} ${ds}`} />;
   const clash = entries.length > 1;
   const e = entries[0];
   return (
-    <td className={`tt-cell filled ${clash ? 'clash' : ''} ${e.meeting ? 'meeting' : ''} ${ds}`} style={{ background: clash ? undefined : subjectTint(data, e.subjectId) }} title={entries.map((x) => `${x.top} ${x.bottom}`).join(' / ')}>
+    <td className={`tt-cell filled ${clash ? 'clash' : ''} ${e.meeting ? 'meeting' : ''} ${e.subjectId && !clash ? 'chipcell' : ''} ${ds}`} style={clash || e.meeting ? undefined : chipStyle(subjectHue(data, e.subjectId))} title={entries.map((x) => `${x.top} ${x.bottom}`).join(' / ')}>
       <div className="tt-top">{clash ? entries.map((x) => x.top).join('/') : e.top}</div>
       <div className="tt-bottom">{clash ? entries.map((x) => x.bottom).join('/') : e.bottom}</div>
     </td>
@@ -158,9 +153,7 @@ export function TimetableTab({ data }: { data: SchoolData }) {
           <table className="tt-table overview">
             <thead>
               <tr>
-                <th rowSpan={2} className="group-col">
-                  学年団
-                </th>
+                <th rowSpan={2} className="group-col" aria-label="学年団"></th>
                 <th rowSpan={2} className="name-col">
                   氏名
                 </th>

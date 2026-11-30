@@ -6,6 +6,7 @@ import { FixedEditor, fixedSummary } from './FixedEditor';
 import type { TabProps } from './common';
 import { classHours, totalSlots } from './common';
 import { classesLabel } from './labels';
+import { chipStyle, subjectHue } from './colors';
 
 export function LessonsTab({ data, update }: TabProps) {
   const [filter, setFilter] = useState<string>(''); // '' | 'c:<id>' | 't:<id>' | 'g:<grade>'
@@ -105,7 +106,7 @@ export function LessonsTab({ data, update }: TabProps) {
             <Fragment key={l.id}>
               <tr>
                 <td>
-                  <select value={l.subjectId} onChange={(e) => set(l.id, { subjectId: e.target.value })}>
+                  <select className="subject-select" style={chipStyle(subjectHue(data, l.subjectId))} value={l.subjectId} onChange={(e) => set(l.id, { subjectId: e.target.value })}>
                     {!subjectName.has(l.subjectId) && <option value="">（未設定）</option>}
                     {data.subjects.map((s) => (
                       <option key={s.id} value={s.id}>
@@ -145,8 +146,8 @@ export function LessonsTab({ data, update }: TabProps) {
                   </button>
                 </td>
                 <td>
-                  <button type="button" className="link danger" onClick={() => update((d) => ({ ...d, lessons: d.lessons.filter((x) => x.id !== l.id) }))}>
-                    削除
+                  <button type="button" className="del" onClick={() => update((d) => ({ ...d, lessons: d.lessons.filter((x) => x.id !== l.id) }))} aria-label="削除" title="削除">
+                    ×
                   </button>
                 </td>
               </tr>

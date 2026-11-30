@@ -2,6 +2,7 @@ import type { SchoolType } from '../model/types';
 import { SCHOOL_TYPE_LABEL, newId } from '../model/defaults';
 import type { TabProps } from './common';
 import { totalSlots } from './common';
+import { chipStyle, subjectHue } from './colors';
 
 export function SettingsTab({ data, update }: TabProps) {
   const s = data.settings;
@@ -41,8 +42,8 @@ export function SettingsTab({ data, update }: TabProps) {
                   aria-label={`${d}曜の時限数`}
                 />
                 {s.days.length > 1 && (
-                  <button type="button" className="link danger" onClick={() => setS({ days: s.days.filter((_, j) => j !== i), periodsPerDay: s.periodsPerDay.filter((_, j) => j !== i) })}>
-                    削除
+                  <button type="button" className="link day-del" onClick={() => setS({ days: s.days.filter((_, j) => j !== i), periodsPerDay: s.periodsPerDay.filter((_, j) => j !== i) })} aria-label={`${d}曜を削除`}>
+                    外す
                   </button>
                 )}
               </div>
@@ -73,17 +74,18 @@ export function SettingsTab({ data, update }: TabProps) {
                   <input value={sub.name} onChange={(e) => update((d) => ({ ...d, subjects: d.subjects.map((x) => (x.id === sub.id ? { ...x, name: e.target.value } : x)) }))} />
                 </td>
                 <td>
-                  <input className="short" value={sub.short} onChange={(e) => update((d) => ({ ...d, subjects: d.subjects.map((x) => (x.id === sub.id ? { ...x, short: e.target.value } : x)) }))} />
+                  <input className="short subject-short" style={chipStyle(subjectHue(data, sub.id))} value={sub.short} onChange={(e) => update((d) => ({ ...d, subjects: d.subjects.map((x) => (x.id === sub.id ? { ...x, short: e.target.value } : x)) }))} />
                 </td>
                 <td>
                   <button
                     type="button"
-                    className="link danger"
+                    className="del"
+                    aria-label={`${sub.name}を削除`}
                     disabled={usedSubjects.has(sub.id)}
                     title={usedSubjects.has(sub.id) ? '授業で使われているため削除できません' : ''}
                     onClick={() => update((d) => ({ ...d, subjects: d.subjects.filter((x) => x.id !== sub.id) }))}
                   >
-                    削除
+                    ×
                   </button>
                 </td>
               </tr>

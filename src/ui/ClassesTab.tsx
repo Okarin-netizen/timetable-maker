@@ -89,9 +89,9 @@ export function ClassesTab({ data, update }: TabProps) {
                     <span className="sub">/{slots}</span>
                   </td>
                   <td>
-                    <button type="button" className="link danger" onClick={() => remove(c)}>
-                      削除
-                    </button>
+                    <button type="button" className="del" onClick={() => remove(c)} aria-label="削除" title="削除">
+                    ×
+                  </button>
                   </td>
                 </tr>
               );

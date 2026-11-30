@@ -3,6 +3,8 @@ import type { Teacher } from '../model/types';
 import { newId } from '../model/defaults';
 import { MultiPick } from './MultiPick';
 import { SlotPicker } from './SlotPicker';
+import { LoadMeter, MiniWeek } from './MiniWeek';
+import { chipStyle, subjectHue } from './colors';
 import type { TabProps } from './common';
 import { teacherLoads, totalSlots } from './common';
 
@@ -62,7 +64,7 @@ export function TeachersTab({ data, update }: TabProps) {
             <th>学年団</th>
             <th>専科</th>
             <th>担任</th>
-            <th className="num">担当コマ</th>
+            <th>担当コマ</th>
             <th>勤務</th>
             <th>メモ</th>
             <th></th>
@@ -88,27 +90,41 @@ export function TeachersTab({ data, update }: TabProps) {
                     <input className="name" value={t.name} onChange={(e) => set(t.id, { name: e.target.value })} />
                   </td>
                   <td>
-                    <input className="short-wide" list="groups" value={t.group} onChange={(e) => set(t.id, { group: e.target.value })} />
+                    <input className="short-wide tag-input" list="groups" value={t.group} onChange={(e) => set(t.id, { group: e.target.value })} />
                   </td>
                   <td className="wide">
-                    <MultiPick items={subjectItems} value={t.subjectIds} onChange={(v) => set(t.id, { subjectIds: v })} placeholder="未設定" />
+                    <MultiPick
+                      items={subjectItems}
+                      value={t.subjectIds}
+                      onChange={(v) => set(t.id, { subjectIds: v })}
+                      placeholder="未設定"
+                      render={(ids) => (
+                        <span className="chips">
+                          {ids.map((id) => (
+                            <span key={id} className="chip" style={chipStyle(subjectHue(data, id))}>
+                              {data.subjects.find((x) => x.id === id)?.short ?? '?'}
+                            </span>
+                          ))}
+                        </span>
+                      )}
+                    />
                   </td>
                   <td>{homeroomOf.get(t.id) ?? ''}</td>
-                  <td className={`num ${load > avail ? 'bad' : ''}`}>
-                    {load}
-                    <span className="sub">/{avail}</span>
+                  <td>
+                    <LoadMeter load={load} avail={avail} />
                   </td>
                   <td>
-                    <button type="button" className={`link ${openId === t.id ? 'active' : ''}`} onClick={() => setOpenId(openId === t.id ? null : t.id)}>
-                      {t.unavailable.length ? `勤務外 ${t.unavailable.length}コマ` : '全コマ勤務'}
+                    <button type="button" className={`week-btn ${openId === t.id ? 'active' : ''}`} onClick={() => setOpenId(openId === t.id ? null : t.id)} aria-expanded={openId === t.id}>
+                      <MiniWeek settings={data.settings} off={t.unavailable} />
+                      <span>{t.unavailable.length ? `${t.unavailable.length}コマ不在` : '全日'}</span>
                     </button>
                   </td>
                   <td>
-                    <input value={t.note ?? ''} onChange={(e) => set(t.id, { note: e.target.value })} placeholder="非常勤など" />
+                    <input className="note" value={t.note ?? ''} onChange={(e) => set(t.id, { note: e.target.value })} placeholder="非常勤など" />
                   </td>
                   <td>
-                    <button type="button" className="link danger" onClick={() => remove(t)}>
-                      削除
+                    <button type="button" className="del" onClick={() => remove(t)} aria-label={`${t.name}を削除`} title="削除">
+                      ×
                     </button>
                   </td>
                 </tr>

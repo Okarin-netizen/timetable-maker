@@ -54,8 +54,8 @@ export function MeetingsTab({ data, update }: TabProps) {
                   </button>
                 </td>
                 <td>
-                  <button type="button" className="link danger" onClick={() => update((d) => ({ ...d, meetings: d.meetings.filter((x) => x.id !== m.id) }))}>
-                    削除
+                  <button type="button" className="del" onClick={() => update((d) => ({ ...d, meetings: d.meetings.filter((x) => x.id !== m.id) }))} aria-label="削除" title="削除">
+                    ×
                   </button>
                 </td>
               </tr>

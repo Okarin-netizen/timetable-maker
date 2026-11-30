@@ -60,39 +60,16 @@ export function GenerateTab({ data, update, onShow }: TabProps & { onShow: () =>
 
   return (
     <div className="tab-body narrow">
-      <section className="card">
-        <h2>作成前の点検</h2>
-        <p className="hint">
-          教員{data.teachers.length}名、クラス{data.classes.length}、授業{data.lessons.length}件、会議{data.meetings.length}件（合計{lessonCount}コマ分）
-        </p>
-        {issues.length === 0 && <p className="ok-line">矛盾は見つかりませんでした。</p>}
-        {errors.length > 0 && (
-          <div className="issues error">
-            <h3>このままでは組めません（{errors.length}件）</h3>
-            <ul>
-              {errors.map((e, i) => (
-                <li key={i}>{e.message}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-        {warnings.length > 0 && (
-          <details className="issues warning">
-            <summary>確認してください（{warnings.length}件）</summary>
-            <ul>
-              {warnings.map((e, i) => (
-                <li key={i}>{e.message}</li>
-              ))}
-            </ul>
-          </details>
-        )}
-      </section>
-
-      <section className="card">
-        <h2>自動作成</h2>
-        <p className="hint">
-          必ず守る条件：教員とクラスが同じ時限に重ならない、勤務時間外に入れない、固定したコマを守る、同じ教科を1日に2回入れない（「同日可」を除く）、会議の参加者に授業を入れない。
-        </p>
+      <section className="launch">
+        <h2>{data.timetable ? '時間割を作り直す' : '時間割を作る'}</h2>
+        <p className="hint">次の条件をすべて守って、{lessonCount}コマ分を置きます。</p>
+        <ul className="rules">
+          <li>教員とクラスが同じ時限に重ならない</li>
+          <li>勤務時間外に入れない</li>
+          <li>固定したコマを守る</li>
+          <li>同じ教科を1日に2回入れない</li>
+          <li>会議の参加者に授業を入れない</li>
+        </ul>
         <div className="btn-row">
           <label className="inline">
             最長
@@ -109,7 +86,7 @@ export function GenerateTab({ data, update, onShow }: TabProps & { onShow: () =>
             </button>
           ) : (
             <button type="button" className="primary big" onClick={run} disabled={lessonCount === 0}>
-              {data.timetable ? '作り直す' : '時間割を作る'}
+              {data.timetable ? '作り直す' : '作成する'}
             </button>
           )}
           {errors.length > 0 && state.phase !== 'running' && <span className="hint">点検で見つかった問題があるため、重なりが残る可能性があります。</span>}
@@ -150,6 +127,34 @@ export function GenerateTab({ data, update, onShow }: TabProps & { onShow: () =>
           </div>
         )}
       </section>
+      <section className="card">
+        <h2>作成前の点検</h2>
+        <p className="hint">
+          教員{data.teachers.length}名、クラス{data.classes.length}、授業{data.lessons.length}件、会議{data.meetings.length}件（合計{lessonCount}コマ分）
+        </p>
+        {issues.length === 0 && <p className="ok-line">矛盾は見つかりませんでした。</p>}
+        {errors.length > 0 && (
+          <div className="issues error">
+            <h3>このままでは組めません（{errors.length}件）</h3>
+            <ul>
+              {errors.map((e, i) => (
+                <li key={i}>{e.message}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {warnings.length > 0 && (
+          <details className="issues warning">
+            <summary>確認してください（{warnings.length}件）</summary>
+            <ul>
+              {warnings.map((e, i) => (
+                <li key={i}>{e.message}</li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </section>
+
     </div>
   );
 }
