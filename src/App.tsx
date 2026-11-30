@@ -31,7 +31,8 @@ const TABS: [Tab, string][] = [
 
 export default function App() {
   const [data, setData] = useState<SchoolData>(() => loadLocal());
-  const [tab, setTab] = useState<Tab>(() => (loadLocal().teachers.length ? 'timetable' : 'settings'));
+  // 入力済みのデータがあれば時間割の画面から、なければ基本設定から始める
+  const [tab, setTab] = useState<Tab>(() => (data.teachers.length ? 'timetable' : 'settings'));
   const [saved, setSaved] = useState<'ok' | 'fail'>('ok');
   const fileRef = useRef<HTMLInputElement>(null);
   const [marks, setMarks] = useState(() => loadMarks());

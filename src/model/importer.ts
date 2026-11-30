@@ -1,9 +1,9 @@
 // ほかのデータの取り込み：分担して入力したファイルを合わせる、前年度の時間割を下敷きにする、Excel の時間割を貼り付ける。
 import type { ClassGroup, Lesson, Meeting, Room, SchoolData, SlotPos, Subject, Teacher, Timetable } from './types';
-import { slotKey } from './types';
+import { parseSlotKey, slotKey } from './types';
 import { newId } from './defaults';
 import { findSubject, norm, parseTsv } from './paste';
-import { findConflicts } from '../solver/solver';
+import { findConflicts } from '../solver/conflicts';
 import { findSoftViolations } from '../solver/soft';
 
 export interface MergeSummary {
@@ -30,8 +30,8 @@ export function mergeData(base: SchoolData, other: SchoolData): { data: SchoolDa
     summary.notes.push('曜日や時限の数が違うファイルです。今のデータの基本設定に合わせ、範囲の外になる勤務時間外や固定コマは外します。');
   }
   const inRange = (k: string) => {
-    const [d, p] = k.split('-').map(Number);
-    return d < base.settings.days.length && p < base.settings.periodsPerDay[d];
+    const { day, period } = parseSlotKey(k);
+    return day < base.settings.days.length && period < base.settings.periodsPerDay[day];
   };
 
   const subjects: Subject[] = [...base.subjects];
@@ -137,7 +137,10 @@ export interface ImportResult {
   notes: string[];
 }
 
+/** 取り込んだ配置を時間割にまとめる。置いたコマはすべて固定し、重なりを点検する。 */
 function finish(data: SchoolData, placements: Record<string, SlotPos[]>, notes: string[]): ImportResult {
+  // 自動作成や手直しと同じく、コマを曜日・時限の順にそろえる（案の比べ合わせが並び順に左右されないように）
+  for (const ps of Object.values(placements)) ps.sort((a, b) => a.day - b.day || a.period - b.period);
   const locked: Record<string, SlotPos[]> = {};
   for (const [id, ps] of Object.entries(placements)) if (ps.length) locked[id] = ps;
   const placed = Object.values(placements).reduce((a, ps) => a + ps.length, 0);
@@ -220,7 +223,7 @@ export function importGrid(data: SchoolData, text: string): GridPasteResult {
     }
     const missed: string[] = [];
     rest.forEach((cell, i) => {
-      const word = cell.split(/[\s　]+/)[0];
+      const word = cell.split(/\s+/)[0]; // \s は全角の空白も含む
       if (!word) return;
       const sub = findSubject(data.subjects, word);
       const pos = slots[i];

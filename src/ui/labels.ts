@@ -1,4 +1,4 @@
-import type { ClassGroup, SchoolData } from '../model/types';
+import type { ClassGroup, SchoolData, Settings, SlotPos } from '../model/types';
 
 /** 複数クラスを短く書く（例: 1-1・2、1年）。 */
 export function classesLabel(classIds: string[], data: SchoolData): string {
@@ -16,4 +16,16 @@ export function classesLabel(classIds: string[], data: SchoolData): string {
   return cs.map((c) => c.name).join('・');
 }
 
+/** コマの名前（例: 月1）。 */
 export const slotLabel = (days: string[], day: number, period: number) => `${days[day] ?? '?'}${period + 1}`;
+
+/** いくつかのコマを並べた名前（例: 月1・火3）。 */
+export const slotsLabel = (settings: Settings, ps: SlotPos[]) => ps.map((p) => slotLabel(settings.days, p.day, p.period)).join('・');
+
+/** 授業・会議の名前（例：国語（1-1）、会議「運営委員会」）。 */
+export function activityLabel(data: SchoolData, id: string): string {
+  const l = data.lessons.find((x) => x.id === id);
+  if (l) return `${data.subjects.find((s) => s.id === l.subjectId)?.name ?? '?'}（${classesLabel(l.classIds, data)}）`;
+  const m = data.meetings.find((x) => x.id === id);
+  return m ? `会議「${m.name}」` : '?';
+}

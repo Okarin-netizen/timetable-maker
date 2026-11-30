@@ -1,112 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Importance, SchoolData } from '../model/types';
-import { IMPORTANCE_WEIGHT } from '../model/types';
 import { validate } from '../model/validate';
-import type { ConflictInfo, SolveProgress, SolveResult } from '../solver/solver';
-import type { SoftViolation } from '../solver/soft';
+import type { SolveProgress, SolveResult } from '../solver/solver';
+import type { WorkerReply, WorkerRequest } from '../solver/worker';
 import { findSoftViolations } from '../solver/soft';
 import { lockedCount, pruneLocks, withLocksAsFixed } from '../model/edit';
 import { keepBeforeRegenerate } from '../model/drafts';
 import { DraftsPanel } from './DraftsPanel';
 import SolverWorker from '../solver/worker?worker&inline';
 import type { TabProps } from './common';
-import { classesLabel } from './labels';
+import { SOFT_KINDS, SOFT_LABEL, describeConflict } from './describe';
+import { SoftReport } from './SoftReport';
 
-type State = { phase: 'idle' } | { phase: 'running'; progress?: SolveProgress } | { phase: 'done'; result: SolveResult };
-
-export function describeConflict(c: ConflictInfo, data: SchoolData): string {
-  const t = data.teachers.find((x) => x.id === c.resourceId);
-  const cl = data.classes.find((x) => x.id === c.resourceId);
-  const what = (id: string) => {
-    const l = data.lessons.find((x) => x.id === id);
-    if (l) return `${data.subjects.find((s) => s.id === l.subjectId)?.name ?? '?'}（${classesLabel(l.classIds, data)}）`;
-    const m = data.meetings.find((x) => x.id === id);
-    return m ? `会議「${m.name}」` : '?';
-  };
-  const when = c.slot.period >= 0 ? `${data.settings.days[c.slot.day]}${c.slot.period + 1}` : `${data.settings.days[c.slot.day]}曜`;
-  if (c.kind === 'room') {
-    const r = data.rooms.find((x) => x.id === c.resourceId);
-    return `${r?.name ?? '特別教室'}：${when}に${c.activityIds.length}つの授業が入り、使える数（${r?.capacity ?? '?'}）を超えています（${c.activityIds.map(what).join('、')}）。`;
-  }
-  if (c.kind === 'sameDay') return `${cl?.name}：${when}に同じ教科が2回入っています（${c.activityIds.map(what).join('、')}）。`;
-  if (c.activityIds.length === 1) return `${t?.name}：${when}は勤務時間外ですが、${what(c.activityIds[0])}が入っています。`;
-  return `${t?.name ?? cl?.name}：${when}に${c.activityIds.map(what).join('と')}が重なっています。`;
-}
-
-/** できれば守る条件の違反を、1行の文にする。 */
-export function describeSoft(v: SoftViolation, data: SchoolData): string {
-  const day = `${data.settings.days[v.day]}曜`;
-  const t = data.teachers.find((x) => x.id === v.resourceId);
-  const l = data.lessons.find((x) => x.id === v.resourceId);
-  const lesson = l ? `${data.subjects.find((s) => s.id === l.subjectId)?.name ?? '?'}（${classesLabel(l.classIds, data)}）` : '';
-  switch (v.kind) {
-    case 'maxPerDay':
-      return `${t?.name}：${day}の授業が上限（${data.soft.maxPerDay.limit}コマ）より${v.amount}コマ多い`;
-    case 'maxConsecutive':
-      return `${t?.name}：${day}に、上限（${data.soft.maxConsecutive.limit}コマ）を${v.amount}コマ超えて続けて授業`;
-    case 'spread':
-      return `${lesson}：${day}と${data.settings.days[v.day + 1]}曜の続いた日に入っている`;
-    case 'prefer': {
-      const pref = data.subjects.find((s) => s.id === l?.subjectId)?.prefer;
-      return `${lesson}：${day}に${pref === 'am' ? '午後' : '午前'}の授業が${v.amount}コマ（希望は${pref === 'am' ? '午前' : '午後'}）`;
-    }
-    case 'teacherOff':
-      return `${t?.name}：${day}の「できれば空けたいコマ」に授業が${v.amount}コマ`;
-    case 'avoidPeriod':
-      return `${lesson}：${day}に「入れない時限」の授業が${v.amount}コマ`;
-  }
-}
-
-const SOFT_LABEL: Record<SoftViolation['kind'], string> = {
-  maxPerDay: '教員の1日の授業数',
-  maxConsecutive: '教員の連続授業',
-  spread: '週の中で散らす',
-  prefer: '教科の午前・午後',
-  teacherOff: '教員のできれば空けたいコマ',
-  avoidPeriod: '教科を入れない時限',
-};
-
-/** できれば守る条件の違反を、条件ごとにまとめて見せる。重要度の高い条件から並べ、件数の多い条件は畳んでおく。 */
-export function SoftReport({ data, list, onPick }: { data: SchoolData; list: SoftViolation[]; onPick?: (v: SoftViolation) => void }) {
-  if (list.length === 0) return <p className="ok-line">できれば守る条件も、すべて守れています。</p>;
-  const groups = (Object.keys(SOFT_LABEL) as SoftViolation['kind'][])
-    .map((k, order) => ({ k, order, weight: IMPORTANCE_WEIGHT[softImportance(data, k)], items: list.filter((v) => v.kind === k) }))
-    .filter((g) => g.items.length)
-    .sort((a, b) => b.weight - a.weight || a.items.length - b.items.length || a.order - b.order);
-  return (
-    <details className="issues soft">
-      <summary>できれば守る条件で、守れなかったところが{list.length}か所あります</summary>
-      {onPick && <p className="hint">行を押すと、時間割のそのコマを枠で示します。重要度の高い条件から並べています。</p>}
-      {groups.map((g) => (
-        <details key={g.k} className="soft-group" open={g.items.length <= 10}>
-          <summary>
-            {SOFT_LABEL[g.k]}（{g.items.length}か所・重要度{IMPORTANCE_LABEL[softImportance(data, g.k)]}）
-          </summary>
-          <ul>
-            {g.items.slice(0, 60).map((v, i) => (
-              <li key={i}>
-                {onPick ? (
-                  <button type="button" className="link-btn" onClick={() => onPick(v)}>
-                    {describeSoft(v, data)}
-                  </button>
-                ) : (
-                  describeSoft(v, data)
-                )}
-              </li>
-            ))}
-            {g.items.length > 60 && <li>ほか{g.items.length - 60}か所</li>}
-          </ul>
-        </details>
-      ))}
-    </details>
-  );
-}
-
-const IMPORTANCE_LABEL: Record<Importance, string> = { low: '低', mid: '中', high: '高' };
-/** 違反の種類ごとの重要度。 */
-export function softImportance(data: SchoolData, k: SoftViolation['kind']): Importance {
-  return data.soft[k].importance;
-}
+type State =
+  | { phase: 'idle' }
+  | { phase: 'running'; progress?: SolveProgress }
+  | { phase: 'done'; result: SolveResult }
+  | { phase: 'failed'; message: string };
 
 export function GenerateTab({ data, update, onShow, onGo }: TabProps & { onShow: () => void; onGo?: (tab: 'teachers' | 'classes' | 'lessons') => void }) {
   const [state, setState] = useState<State>({ phase: 'idle' });
@@ -126,17 +35,31 @@ export function GenerateTab({ data, update, onShow, onGo }: TabProps & { onShow:
     const w: Worker = new SolverWorker();
     worker.current = w;
     setState({ phase: 'running' });
-    w.onmessage = (e) => {
-      if (e.data.type === 'progress') setState({ phase: 'running', progress: e.data.progress });
-      if (e.data.type === 'done') {
-        const result: SolveResult = e.data.result;
+    const finish = () => {
+      w.terminate();
+      worker.current = null;
+    };
+    w.onmessage = (e: MessageEvent<WorkerReply>) => {
+      const msg = e.data;
+      if (msg.type === 'progress') setState({ phase: 'running', progress: msg.progress });
+      if (msg.type === 'done') {
+        const result = msg.result;
         setState({ phase: 'done', result });
-        update((d) => ({ ...(d.timetable ? keepBeforeRegenerate(d) : d), timetable: pruneLocks({ placements: result.placements, createdAt: new Date().toISOString(), conflicts: result.conflicts, softPenalty: result.softPenalty, locked: useLocks ? d.timetable?.locked : undefined }) }));
-        w.terminate();
-        worker.current = null;
+        update((d) => ({
+          ...(d.timetable ? keepBeforeRegenerate(d) : d),
+          timetable: pruneLocks({ placements: result.placements, createdAt: new Date().toISOString(), conflicts: result.conflicts, softPenalty: result.softPenalty, locked: useLocks ? d.timetable?.locked : undefined }),
+        }));
+        finish();
       }
     };
-    w.postMessage({ type: 'solve', data: useLocks ? withLocksAsFixed(data, data.timetable) : data, timeLimitMs: limitSec * 1000, seed: Math.floor(Math.random() * 1e9) });
+    // 作成の途中で止まったときに、「作成中」のまま動かなくならないようにする
+    w.onerror = (e) => {
+      e.preventDefault();
+      setState({ phase: 'failed', message: e.message || '原因がわからないエラー' });
+      finish();
+    };
+    const request: WorkerRequest = { type: 'solve', data: useLocks ? withLocksAsFixed(data, data.timetable) : data, timeLimitMs: limitSec * 1000, seed: Math.floor(Math.random() * 1e9) };
+    w.postMessage(request);
   };
   const stop = () => {
     worker.current?.terminate();
@@ -144,7 +67,7 @@ export function GenerateTab({ data, update, onShow, onGo }: TabProps & { onShow:
     setState({ phase: 'idle' });
   };
 
-  const softOn = (Object.keys(SOFT_LABEL) as SoftViolation['kind'][]).filter((k) => data.soft[k].on).map((k) => SOFT_LABEL[k]);
+  const softOn = SOFT_KINDS.filter((k) => data.soft[k].on).map((k) => SOFT_LABEL[k]);
   const doneSoft = state.phase === 'done' ? findSoftViolations(data, state.result.placements).list : [];
   const lessonCount = data.lessons.reduce((a, l) => a + l.perWeek, 0) + data.meetings.reduce((a, m) => a + m.perWeek, 0);
 
@@ -235,6 +158,13 @@ export function GenerateTab({ data, update, onShow, onGo }: TabProps & { onShow:
                   ? `重なりをなくしています。残り ${state.progress.bestConflicts}／経過 ${(state.progress.elapsedMs / 1000).toFixed(0)}秒`
                   : `重なりはなくなりました。できれば守る条件を整えています（違反の点数 ${state.progress.softPenalty}）／経過 ${(state.progress.elapsedMs / 1000).toFixed(0)}秒`)}
             </span>
+          </div>
+        )}
+        {state.phase === 'failed' && (
+          <div className="result bad">
+            <p>
+              <strong>作成の途中で止まりました。</strong>今の時間割はそのままです。もう一度「{data.timetable ? '作り直す' : '作成する'}」を押してください。（{state.message}）
+            </p>
           </div>
         )}
         {state.phase === 'done' && (

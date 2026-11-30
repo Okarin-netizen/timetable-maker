@@ -1,11 +1,13 @@
 // 時間割の案。作った時間割を残しておき、あとで比べたり戻したりする。
 import type { Draft, SchoolData, Timetable } from './types';
 import { newId } from './defaults';
+import { shortDateTime } from './dates';
 
 /** 残せる案の数。自動で残した案から古い順に消す。 */
 export const MAX_DRAFTS = 12;
 const MAX_AUTO = 5;
 
+/** 時間割の中身を比べるための文字列（作った日時や固定は比べない）。 */
 const key = (tt: Timetable) => JSON.stringify(Object.keys(tt.placements).sort().map((k) => [k, tt.placements[k]]));
 
 export function sameTimetable(a: Timetable | undefined, b: Timetable | undefined): boolean {
@@ -30,8 +32,6 @@ function trim(drafts: Draft[]): Draft[] {
   }
   return out;
 }
-
-const stamp = (d = new Date()) => `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
 
 /** 次の案の名前（案A、案B…）。 */
 export function nextDraftName(data: SchoolData): string {
@@ -59,14 +59,14 @@ export function saveDraft(data: SchoolData, name: string, auto = false): SchoolD
 
 /** 作り直す前の時間割を自動で残す（すでに同じ案があれば何もしない）。 */
 export function keepBeforeRegenerate(data: SchoolData): SchoolData {
-  return saveDraft(data, `作り直す前（${stamp()}）`, true);
+  return saveDraft(data, `作り直す前（${shortDateTime()}）`, true);
 }
 
 /** 案に切り替える。今の時間割がどの案にもなければ、先に自動で残す。 */
 export function switchToDraft(data: SchoolData, id: string): SchoolData {
   const target = (data.drafts ?? []).find((d) => d.id === id);
   if (!target) return data;
-  const kept = saveDraft(data, `切り替える前（${stamp()}）`, true);
+  const kept = saveDraft(data, `切り替える前（${shortDateTime()}）`, true);
   return { ...kept, timetable: target.timetable };
 }
 

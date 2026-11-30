@@ -144,7 +144,7 @@ function sheetXml(sh: Sheet, book: StyleBook): string {
 
 /** シート名に使えない文字を除き、31文字までにする。 */
 const safeName = (n: string, used: Set<string>) => {
-  let base = n.replace(/[\\/?*[\]:]/g, '').slice(0, 31) || 'Sheet';
+  const base = n.replace(/[\\/?*[\]:]/g, '').slice(0, 31) || 'Sheet';
   let name = base;
   for (let i = 2; used.has(name); i++) name = `${base.slice(0, 28)}(${i})`;
   used.add(name);

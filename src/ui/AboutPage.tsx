@@ -6,7 +6,8 @@ export function AboutPage() {
     <div className="tab-body narrow about">
       <section className="card">
         <h2>
-          {APP_NAME}　ver {VERSION}
+          {APP_NAME}
+          {'\u3000'}ver {VERSION}
         </h2>
         <p>学校の時間割を、ブラウザだけで作るアプリです。入力したデータはこのパソコンのブラウザの中だけに保存され、外部には送られません。</p>
         <p className="hint">

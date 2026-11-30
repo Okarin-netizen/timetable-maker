@@ -1,14 +1,12 @@
 import { useMemo } from 'react';
 import type { SchoolData } from '../model/types';
-import { findConflicts } from '../solver/solver';
+import { findConflicts } from '../solver/conflicts';
 import { findSoftViolations } from '../solver/soft';
 import { currentDraft, nextDraftName, removeDraft, renameDraft, saveDraft, switchToDraft } from '../model/drafts';
 import type { Update } from './common';
+import { shortDateTime } from '../model/dates';
 
-const when = (iso: string) => {
-  const d = new Date(iso);
-  return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
-};
+const when = (iso: string) => shortDateTime(new Date(iso));
 
 /** 時間割の案の一覧。残す・切り替える・名前を変える・消す。 */
 export function DraftsPanel({ data, update }: { data: SchoolData; update: Update }) {

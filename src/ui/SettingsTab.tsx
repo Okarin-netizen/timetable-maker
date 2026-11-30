@@ -1,7 +1,8 @@
 import type { SchoolType } from '../model/types';
 import { SCHOOL_TYPE_LABEL, newId } from '../model/defaults';
+import { removeDay } from '../model/week';
 import type { TabProps } from './common';
-import { totalSlots } from './common';
+import { toCount, totalSlots } from './common';
 import { chipStyle, subjectHue } from './colors';
 import { ImportPanel } from './ImportPanel';
 
@@ -39,11 +40,11 @@ export function SettingsTab({ data, update }: TabProps) {
                   min={0}
                   max={12}
                   value={s.periodsPerDay[i]}
-                  onChange={(e) => setS({ periodsPerDay: s.periodsPerDay.map((x, j) => (j === i ? Math.max(0, Math.min(12, Number(e.target.value))) : x)) })}
+                  onChange={(e) => setS({ periodsPerDay: s.periodsPerDay.map((x, j) => (j === i ? toCount(e.target.value, 0, 12) : x)) })}
                   aria-label={`${d}曜の時限数`}
                 />
                 {s.days.length > 1 && (
-                  <button type="button" className="del day-del" onClick={() => setS({ days: s.days.filter((_, j) => j !== i), periodsPerDay: s.periodsPerDay.filter((_, j) => j !== i) })} aria-label={`${d}曜を削除`} title="この曜日を削除">
+                  <button type="button" className="del day-del" onClick={() => update((d) => removeDay(d, i))} aria-label={`${d}曜を削除`} title="この曜日を削除">
                     ×
                   </button>
                 )}
@@ -80,7 +81,7 @@ export function SettingsTab({ data, update }: TabProps) {
                       <input value={r.name} onChange={(e) => setR({ name: e.target.value })} aria-label="教室名" />
                     </td>
                     <td className="num">
-                      <input type="number" className="tiny" min={0} max={20} value={r.capacity} onChange={(e) => setR({ capacity: Math.max(0, Number(e.target.value)) })} aria-label={`${r.name}を同じ時限に使える数`} />
+                      <input type="number" className="tiny" min={0} max={20} value={r.capacity} onChange={(e) => setR({ capacity: toCount(e.target.value, 0) })} aria-label={`${r.name}を同じ時限に使える数`} />
                     </td>
                     <td className="num">{used.length ? `${used.length}件・週${used.reduce((a, l) => a + l.perWeek, 0)}コマ` : 'なし'}</td>
                     <td>

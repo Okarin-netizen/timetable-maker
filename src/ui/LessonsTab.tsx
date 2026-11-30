@@ -2,11 +2,11 @@ import { Fragment, useMemo, useState } from 'react';
 import type { Lesson } from '../model/types';
 import { newId } from '../model/defaults';
 import { MultiPick } from './MultiPick';
-import { FixedEditor, fixedSummary } from './FixedEditor';
+import { FixedEditor } from './FixedEditor';
 import type { TabProps } from './common';
 import { PastePanel } from './PastePanel';
-import { classHours, totalSlots } from './common';
-import { classesLabel } from './labels';
+import { classHours, toCount, totalSlots } from './common';
+import { classesLabel, slotsLabel } from './labels';
 import { chipStyle, subjectHue } from './colors';
 import { Help } from './Help';
 
@@ -191,7 +191,7 @@ export function LessonsTab({ data, update }: TabProps) {
                     max={slots}
                     value={l.perWeek}
                     onChange={(e) => {
-                      const n = Math.max(0, Number(e.target.value));
+                      const n = toCount(e.target.value, 0);
                       set(l.id, { perWeek: n, fixed: l.fixed.slice(0, n), doubles: Math.min(l.doubles ?? 0, Math.floor(n / 2)) || undefined });
                     }}
                   />
@@ -205,7 +205,7 @@ export function LessonsTab({ data, update }: TabProps) {
                     value={l.doubles ?? 0}
                     disabled={l.perWeek < 2}
                     aria-label="2時間続きにする回数"
-                    onChange={(e) => set(l.id, { doubles: Math.max(0, Math.min(Math.floor(l.perWeek / 2), Number(e.target.value))) || undefined })}
+                    onChange={(e) => set(l.id, { doubles: toCount(e.target.value, 0, Math.floor(l.perWeek / 2)) || undefined })}
                   />
                 </td>
                 <td>
@@ -220,7 +220,7 @@ export function LessonsTab({ data, update }: TabProps) {
                 </td>
                 <td>
                   <button type="button" className={`link ${openId === l.id ? 'active' : ''}`} onClick={() => setOpenId(openId === l.id ? null : l.id)}>
-                    {[l.fixed.length ? fixedSummary(data.settings, l.fixed) : '自動', l.code, l.allowSameDay ? '同日可' : ''].filter(Boolean).join('、')}
+                    {[l.fixed.length ? slotsLabel(data.settings, l.fixed) : '自動', l.code, l.allowSameDay ? '同日可' : ''].filter(Boolean).join('、')}
                   </button>
                 </td>
                 <td>
