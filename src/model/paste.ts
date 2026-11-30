@@ -66,7 +66,7 @@ const split = (s: string, spaces = false) =>
     .map((x) => x.trim())
     .filter(Boolean);
 const toNum = (s: string) => Number(s.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/[^\d.]/g, ''));
-const norm = (s: string) => s.replace(/\s+/g, '').replace(/[－−ー―]/g, '-').replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
+export const norm = (s: string) => s.replace(/\s+/g, '').replace(/[－−ー―]/g, '-').replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
 
 /** 先頭の行が見出しなら飛ばす。 */
 function dropHeader(rows: string[][], kind: PasteKind): string[][] {

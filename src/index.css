@@ -2231,3 +2231,45 @@ tr.paste-bad .paste-msg {
     padding: 0;
   }
 }
+
+/* ほかのデータを取り込む */
+.import-panel h3 {
+  font-size: 14px;
+  margin: 20px 0 4px;
+}
+.import-panel h3:first-of-type {
+  margin-top: 8px;
+}
+.import-preview {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--ground);
+}
+.import-preview p {
+  margin: 0 0 6px;
+}
+.import-rows {
+  margin: 4px 0 8px;
+  font-size: 12.5px;
+}
+.import-rows li.bad {
+  color: var(--bad);
+}
+.bad-line {
+  color: var(--bad);
+  font-weight: 700;
+}
+
+/* 曜日へ移る・教員を探す */
+.day-jump {
+  display: inline-flex;
+  gap: 2px;
+}
+.day-jump button {
+  padding: 4px 8px;
+  min-width: 32px;
+}
+input.search {
+  width: 200px;
+}
