@@ -1,0 +1,155 @@
+import { Fragment, useState } from 'react';
+import type { Teacher } from '../model/types';
+import { newId } from '../model/defaults';
+import { MultiPick } from './MultiPick';
+import { SlotPicker } from './SlotPicker';
+import type { TabProps } from './common';
+import { teacherLoads, totalSlots } from './common';
+
+export function TeachersTab({ data, update }: TabProps) {
+  const [openId, setOpenId] = useState<string | null>(null);
+  const loads = teacherLoads(data);
+  const slots = totalSlots(data);
+  const groups = [...new Set(data.teachers.map((t) => t.group).filter(Boolean))];
+  const homeroomOf = new Map(data.classes.filter((c) => c.homeroomTeacherId).map((c) => [c.homeroomTeacherId!, c.name]));
+  const subjectItems = data.subjects.map((s) => ({ id: s.id, label: s.name }));
+
+  const set = (id: string, patch: Partial<Teacher>) => update((d) => ({ ...d, teachers: d.teachers.map((t) => (t.id === id ? { ...t, ...patch } : t)) }));
+  const move = (i: number, dir: -1 | 1) =>
+    update((d) => {
+      const ts = [...d.teachers];
+      const j = i + dir;
+      if (j < 0 || j >= ts.length) return d;
+      [ts[i], ts[j]] = [ts[j], ts[i]];
+      return { ...d, teachers: ts };
+    });
+  const remove = (t: Teacher) => {
+    const used = data.lessons.filter((l) => l.teacherIds.includes(t.id)).length + data.meetings.filter((m) => m.teacherIds.includes(t.id)).length;
+    if (used && !confirm(`${t.name}は${used}件の授業・会議を担当しています。削除すると担当から外れます。削除しますか。`)) return;
+    update((d) => ({
+      ...d,
+      teachers: d.teachers.filter((x) => x.id !== t.id),
+      lessons: d.lessons.map((l) => ({ ...l, teacherIds: l.teacherIds.filter((x) => x !== t.id) })),
+      meetings: d.meetings.map((m) => ({ ...m, teacherIds: m.teacherIds.filter((x) => x !== t.id) })),
+      classes: d.classes.map((c) => (c.homeroomTeacherId === t.id ? { ...c, homeroomTeacherId: undefined } : c)),
+    }));
+  };
+  const add = () => {
+    const t: Teacher = { id: newId('t'), name: `教員${data.teachers.length + 1}`, group: groups[groups.length - 1] ?? '', subjectIds: [], unavailable: [] };
+    update((d) => ({ ...d, teachers: [...d.teachers, t] }));
+  };
+
+  return (
+    <div className="tab-body">
+      <div className="toolbar">
+        <p className="hint">
+          全体表はこの並び順で、「学年団」が変わるところに太線が入ります。勤務時間は「勤務」の欄を押して、授業に入れないコマを塗ってください。
+        </p>
+        <button type="button" className="primary" onClick={add}>
+          ＋教員を追加
+        </button>
+      </div>
+      <datalist id="groups">
+        {groups.map((g) => (
+          <option key={g} value={g} />
+        ))}
+      </datalist>
+      <table className="grid-table">
+        <thead>
+          <tr>
+            <th className="num">順</th>
+            <th>氏名</th>
+            <th>学年団</th>
+            <th>専科</th>
+            <th>担任</th>
+            <th className="num">担当コマ</th>
+            <th>勤務</th>
+            <th>メモ</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {data.teachers.map((t, i) => {
+            const load = loads.get(t.id) ?? 0;
+            const avail = slots - t.unavailable.length;
+            const groupStart = i > 0 && data.teachers[i - 1].group !== t.group;
+            return (
+              <Fragment key={t.id}>
+                <tr className={groupStart ? 'group-start' : ''}>
+                  <td className="num order">
+                    <button type="button" className="icon" onClick={() => move(i, -1)} aria-label="上へ" disabled={i === 0}>
+                      ▲
+                    </button>
+                    <button type="button" className="icon" onClick={() => move(i, 1)} aria-label="下へ" disabled={i === data.teachers.length - 1}>
+                      ▼
+                    </button>
+                  </td>
+                  <td>
+                    <input className="name" value={t.name} onChange={(e) => set(t.id, { name: e.target.value })} />
+                  </td>
+                  <td>
+                    <input className="short-wide" list="groups" value={t.group} onChange={(e) => set(t.id, { group: e.target.value })} />
+                  </td>
+                  <td className="wide">
+                    <MultiPick items={subjectItems} value={t.subjectIds} onChange={(v) => set(t.id, { subjectIds: v })} placeholder="未設定" />
+                  </td>
+                  <td>{homeroomOf.get(t.id) ?? ''}</td>
+                  <td className={`num ${load > avail ? 'bad' : ''}`}>
+                    {load}
+                    <span className="sub">/{avail}</span>
+                  </td>
+                  <td>
+                    <button type="button" className={`link ${openId === t.id ? 'active' : ''}`} onClick={() => setOpenId(openId === t.id ? null : t.id)}>
+                      {t.unavailable.length ? `勤務外 ${t.unavailable.length}コマ` : '全コマ勤務'}
+                    </button>
+                  </td>
+                  <td>
+                    <input value={t.note ?? ''} onChange={(e) => set(t.id, { note: e.target.value })} placeholder="非常勤など" />
+                  </td>
+                  <td>
+                    <button type="button" className="link danger" onClick={() => remove(t)}>
+                      削除
+                    </button>
+                  </td>
+                </tr>
+                {openId === t.id && (
+                  <tr className="detail-row">
+                    <td colSpan={9}>
+                      <div className="detail">
+                        <SlotPicker
+                          settings={data.settings}
+                          selected={new Set(t.unavailable)}
+                          legend="授業・会議を入れないコマ（勤務時間外）"
+                          onToggle={(k) => set(t.id, { unavailable: t.unavailable.includes(k) ? t.unavailable.filter((x) => x !== k) : [...t.unavailable, k] })}
+                        />
+                        <div className="detail-actions">
+                          {data.settings.days.map((d, di) => {
+                            const keys = Array.from({ length: data.settings.periodsPerDay[di] }, (_, p) => `${di}-${p}`);
+                            const allOff = keys.every((k) => t.unavailable.includes(k));
+                            return (
+                              <button
+                                type="button"
+                                key={di}
+                                onClick={() => set(t.id, { unavailable: allOff ? t.unavailable.filter((k) => !keys.includes(k)) : [...new Set([...t.unavailable, ...keys])] })}
+                              >
+                                {d}曜を{allOff ? '勤務にする' : '勤務外にする'}
+                              </button>
+                            );
+                          })}
+                          <button type="button" onClick={() => set(t.id, { unavailable: [] })}>
+                            すべて勤務にする
+                          </button>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
+            );
+          })}
+        </tbody>
+      </table>
+      {data.teachers.length === 0 && <p className="empty">教員がまだいません。「＋教員を追加」か、上の「サンプルを読み込む」から始めてください。</p>}
+    </div>
+  );
+}
