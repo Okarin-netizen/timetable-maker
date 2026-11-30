@@ -4,6 +4,7 @@ import { newId } from '../model/defaults';
 import type { TabProps } from './common';
 import { PastePanel } from './PastePanel';
 import { classHours, totalSlots } from './common';
+import { Help } from './Help';
 
 export function ClassesTab({ data, update }: TabProps) {
   const hours = classHours(data);
@@ -50,9 +51,13 @@ export function ClassesTab({ data, update }: TabProps) {
           <tr>
             <th>学年</th>
             <th>クラス名</th>
-            <th>種類</th>
+            <th>
+              種類<Help term="種類">通常学級か特別支援学級かを選びます。特別支援学級は全体表やクラス一覧で学年の後ろにまとまります。</Help>
+            </th>
             <th>担任</th>
-            <th className="num">週の授業</th>
+            <th className="num">
+              週の授業<Help term="週の授業">授業の画面で入れた、そのクラスの週のコマ数です。週のコマ数（基本設定の合計）と同じになるようにします。</Help>
+            </th>
             <th></th>
           </tr>
         </thead>

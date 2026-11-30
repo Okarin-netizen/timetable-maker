@@ -7,7 +7,7 @@ interface Props {
   onToggle: (key: string) => void;
   /** 選ばれたコマの意味（凡例に出す）。 */
   legend: string;
-  tone?: 'off' | 'fixed';
+  tone?: 'off' | 'fixed' | 'prefer';
   max?: number;
 }
 
@@ -37,7 +37,7 @@ export function SlotPicker({ settings, selected, onToggle, legend, tone = 'off' 
                   <td key={d}>
                     {exists && (
                       <button type="button" className={`slot ${on ? `on ${tone}` : ''}`} aria-pressed={on} onClick={() => onToggle(k)} title={`${settings.days[d]}曜${p + 1}時限`}>
-                        {on ? (tone === 'off' ? '×' : '●') : ''}
+                        {on ? (tone === 'off' ? '×' : tone === 'prefer' ? '△' : '●') : ''}
                       </button>
                     )}
                   </td>

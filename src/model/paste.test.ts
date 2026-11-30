@@ -40,4 +40,28 @@ describe('Excel からの貼り付け', () => {
     const d = parsePaste('teachers', '山田\t\t\t', emptyData()).apply(emptyData());
     expect(parsePaste('teachers', '山田\t\t\t', d).rows[0].error).toBeTruthy();
   });
+
+  it('教科の略し方と学年団の表記ゆれをそろえ、勤務する曜日を読む', async () => {
+    const { parseWorkDays } = await import('./paste');
+    let d = emptyData();
+    d = parsePaste('teachers', '山田 花子\t3学年\t国語\t\t', d).apply(d);
+    const r = parsePaste('teachers', '鈴木　次郎\t3年\t保体\t\t\n田中 三郎\t第３学年\t技家・英語\t非常勤\t月〜木\n佐藤\t\t国語\t\t土日', d);
+    expect(r.rows[0].note).toContain('「3学年」にそろえます');
+    expect(r.rows[0].note ?? '').not.toContain('新しく加えます');
+    expect(r.rows[2].error).toContain('勤務する曜日');
+    const d2 = r.apply(d);
+    const suzuki = d2.teachers.find((t) => t.name.startsWith('鈴木'))!;
+    expect(suzuki.group).toBe('3学年');
+    expect(d2.subjects.find((x) => x.id === suzuki.subjectIds[0])?.name).toBe('保健体育');
+    const tanaka = d2.teachers.find((t) => t.name === '田中 三郎')!;
+    expect(tanaka.group).toBe('3学年');
+    expect(tanaka.subjectIds.length).toBe(2);
+    expect(tanaka.unavailable.length).toBe(6); // 金曜の6コマ
+    expect(d2.subjects.length).toBe(d.subjects.length);
+    const days = ['月', '火', '水', '木', '金'];
+    expect(parseWorkDays('', days)).toEqual([0, 1, 2, 3, 4]);
+    expect(parseWorkDays('月・水・金', days)).toEqual([0, 2, 4]);
+    expect(parseWorkDays('火水', days)).toEqual([1, 2]);
+    expect(parseWorkDays('火曜〜木曜', days)).toEqual([1, 2, 3]);
+  });
 });

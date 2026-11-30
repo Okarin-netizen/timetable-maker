@@ -11,6 +11,7 @@ import type { Update } from './common';
 import type { TargetState } from '../model/edit';
 import { blockAt, isInputFixed, isLocked, lockedCount, moveBlock, pruneLocks, suggestChains, targetStates, toggleLock } from '../model/edit';
 import type { ChainSuggestion } from '../model/edit';
+import { currentDraft, nextDraftName, saveDraft } from '../model/drafts';
 
 interface Entry {
   id: string;
@@ -166,7 +167,7 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
   const pickViolation = (v: SoftViolation) => {
     if (!tt) return;
     const dayName = `${s.days[v.day]}曜`;
-    if (v.kind === 'maxPerDay' || v.kind === 'maxConsecutive') {
+    if (v.kind === 'maxPerDay' || v.kind === 'maxConsecutive' || v.kind === 'teacherOff') {
       if (view === 'classes' || view === 'class') setView('overview');
       if (view === 'teacher') setTeacherId(v.resourceId);
       setSel(null);
@@ -408,6 +409,18 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
             印刷をA3の1枚に収める
           </label>
         )}
+        <button
+          type="button"
+          disabled={!!currentDraft(data)}
+          title={currentDraft(data) ? `今の時間割は「${currentDraft(data)?.name}」として残っています` : '今の時間割を案として残します。案の一覧は「自動作成」の画面にあります'}
+          onClick={() => {
+            const name = nextDraftName(data);
+            update((d) => saveDraft(d, name));
+            setNotice({ text: `今の時間割を「${name}」として残しました。案の一覧は「自動作成」の画面にあります。` });
+          }}
+        >
+          案として残す
+        </button>
         <button type="button" onClick={() => downloadTimetableXlsx(data)} title="全体表・クラス一覧・教員別・クラス別の4枚のシートを書き出します">
           Excelに書き出す
         </button>

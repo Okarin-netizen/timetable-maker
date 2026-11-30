@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest';
+import { emptyData } from './defaults';
+import type { SchoolData, Timetable } from './types';
+import { currentDraft, keepBeforeRegenerate, MAX_DRAFTS, nextDraftName, removeDraft, saveDraft, switchToDraft } from './drafts';
+
+const tt = (n: number): Timetable => ({ placements: { a: [{ day: 0, period: n }] }, createdAt: `t${n}`, conflicts: 0 });
+const withTt = (n: number): SchoolData => ({ ...emptyData(), timetable: tt(n) });
+
+describe('時間割の案', () => {
+  it('残した案に切り替えると、今の時間割も自動で残る', () => {
+    let d = saveDraft(withTt(1), '案A');
+    expect(currentDraft(d)?.name).toBe('案A');
+    d = { ...d, timetable: tt(2) };
+    expect(currentDraft(d)).toBeUndefined();
+    d = switchToDraft(d, d.drafts![0].id);
+    expect(d.timetable?.placements.a[0].period).toBe(1);
+    expect(d.drafts!.length).toBe(2);
+    expect(d.drafts![1].auto).toBe(true);
+    // 同じ時間割は二重に残さない
+    d = keepBeforeRegenerate(d);
+    expect(d.drafts!.length).toBe(2);
+  });
+
+  it('作り直す前の時間割を残し、自動の案は古いものから消える', () => {
+    let d = withTt(0);
+    for (let i = 1; i <= 8; i++) d = { ...keepBeforeRegenerate(d), timetable: tt(i) };
+    expect(d.drafts!.length).toBe(5);
+    expect(d.drafts![0].timetable.placements.a[0].period).toBe(3);
+  });
+
+  it('名前は案A、案B…と進み、上限を超えない', () => {
+    let d = withTt(0);
+    for (let i = 0; i < MAX_DRAFTS + 3; i++) d = { ...saveDraft(d, nextDraftName(d)), timetable: tt(i + 1) };
+    expect(d.drafts!.length).toBe(MAX_DRAFTS);
+    expect(nextDraftName(removeDraft(d, d.drafts![0].id))).toMatch(/^案/);
+  });
+});

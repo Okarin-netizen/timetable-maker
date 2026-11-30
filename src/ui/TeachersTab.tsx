@@ -8,6 +8,7 @@ import { chipStyle, subjectHue } from './colors';
 import type { TabProps } from './common';
 import { PastePanel } from './PastePanel';
 import { teacherLoads, totalSlots } from './common';
+import { Help } from './Help';
 
 export function TeachersTab({ data, update }: TabProps) {
   const [openId, setOpenId] = useState<string | null>(null);
@@ -78,11 +79,21 @@ export function TeachersTab({ data, update }: TabProps) {
           <tr>
             <th className="num">順</th>
             <th>氏名</th>
-            <th>学年団</th>
-            <th>専科</th>
-            <th>担任</th>
-            <th>担当コマ</th>
-            <th>勤務</th>
+            <th>
+              学年団<Help term="学年団">全体表で同じ学年団の教員がまとまり、学年団が変わるところに太線が入ります。例：1学年、2学年、管理職。</Help>
+            </th>
+            <th>
+              専科<Help term="専科">その教員が受け持つ教科です。授業の画面で担当教員を選ぶときの目安になります。</Help>
+            </th>
+            <th>
+              担任<Help term="担任">クラスの画面で決めた、担任をしているクラスです。</Help>
+            </th>
+            <th>
+              担当コマ<Help term="担当コマ">授業と会議で受け持つ週のコマ数／勤務しているコマ数です。右の数を超えると時間割が組めません。</Help>
+            </th>
+            <th>
+              勤務<Help term="勤務">押すと曜日×時限の表が開きます。×は勤務時間外で、授業も会議も入りません。△は「できれば授業を入れたくないコマ」です。</Help>
+            </th>
             <th>メモ（非常勤など）</th>
             <th></th>
           </tr>
@@ -135,7 +146,10 @@ export function TeachersTab({ data, update }: TabProps) {
                   <td>
                     <button type="button" className={`week-btn ${openId === t.id ? 'active' : ''}`} onClick={() => setOpenId(openId === t.id ? null : t.id)} aria-expanded={openId === t.id}>
                       <MiniWeek settings={data.settings} off={t.unavailable} />
-                      <span>{t.unavailable.length ? `${t.unavailable.length}コマ不在` : '全日'}</span>
+                      <span>
+                        {t.unavailable.length ? `${t.unavailable.length}コマ不在` : '全日'}
+                        {t.preferOff?.length ? `・△${t.preferOff.length}` : ''}
+                      </span>
                     </button>
                   </td>
                   <td>
@@ -151,12 +165,24 @@ export function TeachersTab({ data, update }: TabProps) {
                   <tr className="detail-row">
                     <td colSpan={9}>
                       <div className="detail">
-                        <SlotPicker
-                          settings={data.settings}
-                          selected={new Set(t.unavailable)}
-                          legend="授業・会議を入れないコマ（勤務時間外）"
-                          onToggle={(k) => set(t.id, { unavailable: t.unavailable.includes(k) ? t.unavailable.filter((x) => x !== k) : [...t.unavailable, k] })}
-                        />
+                        <div className="detail-pickers">
+                          <SlotPicker
+                            settings={data.settings}
+                            selected={new Set(t.unavailable)}
+                            legend="授業・会議を入れないコマ（勤務時間外）"
+                            onToggle={(k) => set(t.id, { unavailable: t.unavailable.includes(k) ? t.unavailable.filter((x) => x !== k) : [...t.unavailable, k] })}
+                          />
+                          <SlotPicker
+                            settings={data.settings}
+                            selected={new Set(t.preferOff ?? [])}
+                            tone="prefer"
+                            legend="できれば授業を入れたくないコマ（研修日など。条件の画面で重要度を決めます）"
+                            onToggle={(k) => {
+                              const cur = t.preferOff ?? [];
+                              set(t.id, { preferOff: cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k] });
+                            }}
+                          />
+                        </div>
                         <div className="detail-actions">
                           {data.settings.days.map((d, di) => {
                             const keys = Array.from({ length: data.settings.periodsPerDay[di] }, (_, p) => `${di}-${p}`);

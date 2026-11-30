@@ -3,11 +3,11 @@
 import type { SchoolData, SlotPos, SoftRules } from '../model/types';
 import { IMPORTANCE_WEIGHT } from '../model/types';
 
-export type SoftKind = 'maxPerDay' | 'maxConsecutive' | 'spread' | 'prefer';
+export type SoftKind = 'maxPerDay' | 'maxConsecutive' | 'spread' | 'prefer' | 'teacherOff' | 'avoidPeriod';
 
 export interface SoftViolation {
   kind: SoftKind;
-  /** 教員（maxPerDay, maxConsecutive）または授業（spread, prefer）の id。 */
+  /** 教員（maxPerDay, maxConsecutive, teacherOff）または授業（spread, prefer, avoidPeriod）の id。 */
   resourceId: string;
   day: number;
   /** 超えた数、続いた曜日の組の数、希望に合わないコマの数。 */
@@ -24,6 +24,8 @@ export interface SoftWeights {
   spread: number;
   prefer: number;
   amPeriods: number;
+  teacherOff: number;
+  avoidPeriod: number;
 }
 
 export function softWeights(soft: SoftRules): SoftWeights {
@@ -35,6 +37,8 @@ export function softWeights(soft: SoftRules): SoftWeights {
     spread: soft.spread.on ? IMPORTANCE_WEIGHT[soft.spread.importance] : 0,
     prefer: soft.prefer.on ? IMPORTANCE_WEIGHT[soft.prefer.importance] : 0,
     amPeriods: soft.prefer.amPeriods,
+    teacherOff: soft.teacherOff.on ? IMPORTANCE_WEIGHT[soft.teacherOff.importance] : 0,
+    avoidPeriod: soft.avoidPeriod.on ? IMPORTANCE_WEIGHT[soft.avoidPeriod.importance] : 0,
   };
 }
 
@@ -93,6 +97,29 @@ export function findSoftViolations(data: SchoolData, placements: Record<string, 
       const byDay = new Map<number, number>();
       for (const p of ps) if (pref === 'am' ? p.period >= w.amPeriods : p.period < w.amPeriods) byDay.set(p.day, (byDay.get(p.day) ?? 0) + 1);
       for (const [d, n] of byDay) list.push({ kind: 'prefer', resourceId: l.id, day: d, amount: n, penalty: n * w.prefer });
+    }
+  }
+  // 教員の「できれば空けたいコマ」に入った授業
+  if (w.teacherOff) {
+    const offOf = new Map(data.teachers.filter((t) => t.preferOff?.length).map((t) => [t.id, new Set(t.preferOff)]));
+    const hits = new Map<string, number>();
+    if (offOf.size) for (const l of data.lessons) for (const p of placements[l.id] ?? []) for (const t of l.teacherIds) {
+      if (offOf.get(t)?.has(`${p.day}-${p.period}`)) hits.set(`${t}|${p.day}`, (hits.get(`${t}|${p.day}`) ?? 0) + 1);
+    }
+    for (const [k, n] of hits) {
+      const [t, d] = k.split('|');
+      list.push({ kind: 'teacherOff', resourceId: t, day: Number(d), amount: n, penalty: n * w.teacherOff });
+    }
+  }
+  // 教科の「入れない時限」に入った授業
+  if (w.avoidPeriod) {
+    const avoidOf = new Map(data.subjects.filter((x) => x.avoidPeriods?.length).map((x) => [x.id, new Set(x.avoidPeriods)]));
+    if (avoidOf.size) for (const l of data.lessons) {
+      const av = avoidOf.get(l.subjectId);
+      if (!av) continue;
+      const byDay = new Map<number, number>();
+      for (const p of placements[l.id] ?? []) if (av.has(p.period)) byDay.set(p.day, (byDay.get(p.day) ?? 0) + 1);
+      for (const [d, n] of byDay) list.push({ kind: 'avoidPeriod', resourceId: l.id, day: d, amount: n, penalty: n * w.avoidPeriod });
     }
   }
   const total = list.reduce((a, v) => a + v.penalty, 0);

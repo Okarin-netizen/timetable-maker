@@ -25,6 +25,8 @@ export interface Subject {
   short: string;
   /** 午前・午後のどちらに寄せたいか（できれば守る条件）。 */
   prefer?: 'am' | 'pm';
+  /** できれば入れない時限（0始まり。例：6限に体育を入れない）。 */
+  avoidPeriods?: number[];
 }
 
 /** 特別教室（理科室、音楽室、体育館など）。同じ時限に使える授業の数に上限がある。 */
@@ -48,6 +50,10 @@ export interface SoftRules {
   spread: { on: boolean; importance: Importance };
   /** 教科ごとの午前・午後の希望を守る。午前は amPeriods 時限目まで。 */
   prefer: { on: boolean; amPeriods: number; importance: Importance };
+  /** 教員ごとの「できれば授業を入れたくないコマ」を空ける。 */
+  teacherOff: { on: boolean; importance: Importance };
+  /** 教科ごとの「入れない時限」を守る。 */
+  avoidPeriod: { on: boolean; importance: Importance };
 }
 
 export const DEFAULT_SOFT: SoftRules = {
@@ -55,6 +61,8 @@ export const DEFAULT_SOFT: SoftRules = {
   maxConsecutive: { on: true, limit: 4, importance: 'mid' },
   spread: { on: true, importance: 'low' },
   prefer: { on: true, amPeriods: 4, importance: 'mid' },
+  teacherOff: { on: true, importance: 'mid' },
+  avoidPeriod: { on: true, importance: 'high' },
 };
 
 export type ClassKind = 'regular' | 'special';
@@ -78,6 +86,8 @@ export interface Teacher {
   subjectIds: string[];
   /** 勤務時間外のコマ（"曜日-時限" の文字列）。ここには授業も会議も入らない。 */
   unavailable: string[];
+  /** できれば授業を入れたくないコマ（"曜日-時限"）。研修日の午後など。会議は入れてよい。 */
+  preferOff?: string[];
   /** 非常勤などのメモ。 */
   note?: string;
 }
@@ -129,6 +139,16 @@ export interface Timetable {
   locked?: Record<string, SlotPos[]>;
 }
 
+/** 残しておいた時間割（案）。作り直す前の時間割も自動でここに残る。 */
+export interface Draft {
+  id: string;
+  name: string;
+  savedAt: string;
+  /** 作り直す前・切り替える前に自動で残したもの。 */
+  auto?: boolean;
+  timetable: Timetable;
+}
+
 export interface SchoolData {
   version: 1;
   settings: Settings;
@@ -140,6 +160,8 @@ export interface SchoolData {
   rooms: Room[];
   soft: SoftRules;
   timetable?: Timetable;
+  /** 残しておいた時間割の案。 */
+  drafts?: Draft[];
 }
 
 export const slotKey = (p: SlotPos) => `${p.day}-${p.period}`;
