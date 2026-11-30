@@ -4,6 +4,7 @@ import { newId } from '../model/defaults';
 import { MultiPick } from './MultiPick';
 import { FixedEditor, fixedSummary } from './FixedEditor';
 import type { TabProps } from './common';
+import { PastePanel } from './PastePanel';
 import { classHours, totalSlots } from './common';
 import { classesLabel } from './labels';
 import { chipStyle, subjectHue } from './colors';
@@ -15,6 +16,7 @@ export function LessonsTab({ data, update }: TabProps) {
     return first ? `c:${first.id}` : '';
   });
   const [openId, setOpenId] = useState<string | null>(null);
+  const [pasting, setPasting] = useState(false);
   const hours = classHours(data);
   const slots = totalSlots(data);
 
@@ -125,10 +127,16 @@ export function LessonsTab({ data, update }: TabProps) {
               </span>
             </div>
           )}
-          <button type="button" className="primary" onClick={add}>
-            ＋授業を追加
-          </button>
+          <div className="btn-row">
+            <button type="button" onClick={() => setPasting(!pasting)} aria-expanded={pasting}>
+              Excelから貼り付け
+            </button>
+            <button type="button" className="primary" onClick={add}>
+              ＋授業を追加
+            </button>
+          </div>
         </header>
+        {pasting && <PastePanel kind="lessons" data={data} update={update} onClose={() => setPasting(false)} />}
         <p className="hint">
           合同体育や技術・家庭のように、1つの授業に複数のクラスと教員を入れられます。学年一斉の総合や学活は、学年のクラスと担任全員を選んでください。「固定・その他」で、コマの固定のほか、全体表にクラス名の代わりに出す記号（例：C001）も決められます。交流授業は、通常学級の授業に特別支援学級も加えると、同じ時間にそろいます。
         </p>
