@@ -2850,3 +2850,8 @@ input.search {
 .free-list dd > span {
   white-space: nowrap;
 }
+
+/* 特別教室の一覧：教室名は押すとその教室の使用表になる */
+.tt-table .name-col .period-btn {
+  text-align: left;
+}

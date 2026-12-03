@@ -18,7 +18,8 @@ import { buildCellIndex, cellKey, lessonCount, sortClasses, weekSlots } from './
 import { CardSheet } from './CardSheet';
 import { FreeTeachers } from './FreeTeachers';
 
-type View = 'overview' | 'classes' | 'teacher' | 'class' | 'cards';
+type View = 'overview' | 'classes' | 'teacher' | 'class' | 'room' | 'cards';
+type RowKind = 'teacher' | 'class' | 'room';
 /** 選んでいるコマ（授業・会議と、そのコマの位置）。 */
 type Sel = { id: string; pos: SlotPos } | null;
 
@@ -34,6 +35,8 @@ interface CellProps {
   data: SchoolData;
   off?: boolean;
   dayStart?: boolean;
+  /** 同じコマに入れる数（特別教室の使える数）。これを超えると重なり。ふつうは1。 */
+  cap?: number;
   pos: SlotPos;
   /** この行が選んだ授業に関わるとき、動かした先の見込み。 */
   target?: TargetState;
@@ -52,11 +55,13 @@ function Label({ text, subject }: { text: string; subject: boolean }) {
   return subject && text ? <span className="tt-subj">{text}</span> : <>{text}</>;
 }
 
-function Cell({ entries, data, off, dayStart, pos, target, selected, focus, onPick, onDragFrom, onDropTo, onHover }: CellProps) {
+function Cell({ entries, data, off, dayStart, cap = 1, pos, target, selected, focus, onPick, onDragFrom, onDropTo, onHover }: CellProps) {
   const filled = !!entries && entries.length > 0;
-  const clash = filled && entries.length > 1;
+  const clash = filled && entries.length > cap;
+  /** 2つ以上を並べて出す（重なり、または使える数が2以上の特別教室）。 */
+  const multi = filled && entries.length > 1;
   const e = filled ? entries[0] : undefined;
-  const cls = ['tt-cell', off ? 'off' : '', dayStart ? 'day-start' : '', filled ? 'filled' : '', clash ? 'clash' : '', e?.meeting ? 'meeting' : '', e?.subjectId && !clash ? 'chipcell' : '', e?.locked ? 'locked' : '', selected ? 'selected' : '', focus ? 'focus' : '', target ? `target-${target}` : '']
+  const cls = ['tt-cell', off ? 'off' : '', dayStart ? 'day-start' : '', filled ? 'filled' : '', clash ? 'clash' : '', e?.meeting ? 'meeting' : '', e?.subjectId && !multi ? 'chipcell' : '', e?.locked ? 'locked' : '', selected ? 'selected' : '', focus ? 'focus' : '', target ? `target-${target}` : '']
     .filter(Boolean)
     .join(' ');
   const interactive = filled || (target && target !== 'none');
@@ -64,7 +69,7 @@ function Cell({ entries, data, off, dayStart, pos, target, selected, focus, onPi
   return (
     <td
       className={cls}
-      style={!filled || clash || e?.meeting ? undefined : chipStyle(subjectHue(data, e?.subjectId))}
+      style={!filled || multi || e?.meeting ? undefined : chipStyle(subjectHue(data, e?.subjectId))}
       title={title || undefined}
       tabIndex={interactive ? 0 : undefined}
       draggable={filled && !e?.locked}
@@ -94,8 +99,8 @@ function Cell({ entries, data, off, dayStart, pos, target, selected, focus, onPi
     >
       {filled && (
         <>
-          <div className="tt-top">{clash ? entries.map((x) => x.top).join('/') : <Label text={e!.top} subject={e!.subjectAt === 'top'} />}</div>
-          <div className="tt-bottom">{clash ? entries.map((x) => x.bottom).join('/') : <Label text={e!.bottom} subject={e!.subjectAt === 'bottom'} />}</div>
+          <div className="tt-top">{multi ? entries.map((x) => x.top).join('/') : <Label text={e!.top} subject={e!.subjectAt === 'top'} />}</div>
+          <div className="tt-bottom">{multi ? entries.map((x) => x.bottom).join('/') : <Label text={e!.bottom} subject={e!.subjectAt === 'bottom'} />}</div>
         </>
       )}
     </td>
@@ -108,6 +113,9 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
   const [fitOne, setFitOne] = useState(true);
   const [teacherId, setTeacherId] = useState(data.teachers[0]?.id ?? '');
   const [classId, setClassId] = useState(data.classes[0]?.id ?? '');
+  /** 特別教室の表で見る教室。'' は全教室の一覧。 */
+  const [roomId, setRoomId] = useState('');
+  const roomSingle = view === 'room' && data.rooms.some((r) => r.id === roomId);
   const idx = useMemo(() => buildCellIndex(data), [data]);
   const s = data.settings;
   const conflicts = useMemo(() => (data.timetable ? findConflicts(data, data.timetable.placements) : []), [data]);
@@ -131,7 +139,7 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
     if (!tt) return;
     const dayName = `${s.days[v.day]}曜`;
     if (v.kind === 'maxPerDay' || v.kind === 'maxConsecutive' || v.kind === 'teacherOff') {
-      if (view === 'classes' || view === 'class') setView('overview');
+      if (view === 'classes' || view === 'class' || view === 'room') setView('overview');
       if (view === 'teacher') setTeacherId(v.resourceId);
       setSel(null);
       setFocus({ teacherId: v.resourceId, days: [v.day] });
@@ -167,7 +175,7 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
     if (!sel) return null;
     const l = data.lessons.find((x) => x.id === sel.id);
     const m = data.meetings.find((x) => x.id === sel.id);
-    return { teachers: new Set(l?.teacherIds ?? m?.teacherIds ?? []), classes: new Set(l?.classIds ?? []) };
+    return { teachers: new Set(l?.teacherIds ?? m?.teacherIds ?? []), classes: new Set(l?.classIds ?? []), room: l?.roomId };
   }, [sel, data]);
   useEffect(() => {
     if (sel && selBlock.length === 0) setSel(null);
@@ -289,8 +297,8 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
     commit({ ...tt, placements: r.placements, locked }, text, after > before);
     setSel(null);
   };
-  const isRelevant = (kind: 'teacher' | 'class', id: string) => !!selRes && (kind === 'teacher' ? selRes.teachers.has(id) : selRes.classes.has(id));
-  const pick = (kind: 'teacher' | 'class', rowId: string) => (e: CellEntry | undefined, pos: SlotPos, target?: TargetState) => {
+  const isRelevant = (kind: RowKind, id: string) => !!selRes && (kind === 'teacher' ? selRes.teachers.has(id) : kind === 'class' ? selRes.classes.has(id) : selRes.room === id);
+  const pick = (kind: RowKind, rowId: string) => (e: CellEntry | undefined, pos: SlotPos, target?: TargetState) => {
     setFocus(null);
     if (sel && isRelevant(kind, rowId)) {
       if (e && e.id === sel.id && selBlock.some((b) => b.day === pos.day && b.period === pos.period)) {
@@ -307,7 +315,7 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
       setNotice(null);
     } else setSel(null);
   };
-  const cellProps = (kind: 'teacher' | 'class', rowId: string, pos: SlotPos) => {
+  const cellProps = (kind: RowKind, rowId: string, pos: SlotPos) => {
     const k = slotKey(pos);
     const rel = isRelevant(kind, rowId);
     const selected = rel && !!sel && selBlock.some((b) => b.day === pos.day && b.period === pos.period);
@@ -316,7 +324,7 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
       focus.days.includes(pos.day) &&
       (focus.teacherId
         ? kind === 'teacher' && rowId === focus.teacherId && !!idx.byTeacher.get(cellKey(rowId, pos))?.some((e) => !e.meeting)
-        : !!(kind === 'teacher' ? idx.byTeacher : idx.byClass).get(cellKey(rowId, pos))?.some((e) => e.id === focus.lessonId));
+        : !!(kind === 'teacher' ? idx.byTeacher : kind === 'class' ? idx.byClass : idx.byRoom).get(cellKey(rowId, pos))?.some((e) => e.id === focus.lessonId));
     return {
       pos,
       selected,
@@ -364,6 +372,7 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
               ['classes', 'クラス一覧'],
               ['teacher', '教員別'],
               ['class', 'クラス別'],
+              ...(data.rooms.length ? [['room', '特別教室']] : []),
               ['cards', '名刺サイズ'],
             ] as [View, string][]
           ).map(([v, label]) => (
@@ -386,6 +395,16 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
             {sortedClasses.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
+              </option>
+            ))}
+          </select>
+        )}
+        {view === 'room' && (
+          <select value={roomSingle ? roomId : ''} onChange={(e) => setRoomId(e.target.value)} aria-label="特別教室">
+            <option value="">すべての特別教室（一覧）</option>
+            {data.rooms.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.name}
               </option>
             ))}
           </select>
@@ -422,9 +441,9 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
 
       {view === 'cards' && <CardSheet data={data} idx={idx} />}
       {/* 教員別・クラス別は1人・1クラスの表なので、全体表用のA3横ではなくA4横に大きく印刷する */}
-      {(view === 'teacher' || view === 'class') && <style>{'@page { size: A4 landscape; margin: 12mm; }'}</style>}
+      {(view === 'teacher' || view === 'class' || roomSingle) && <style>{'@page { size: A4 landscape; margin: 12mm; }'}</style>}
       {view !== 'cards' && (
-      <div className={`tt-layout ${view === 'teacher' || view === 'class' ? 'single-view' : ''}`}>
+      <div className={`tt-layout ${view === 'teacher' || view === 'class' || roomSingle ? 'single-view' : ''}`}>
         <div className="tt-main">
           <div className="doc-head">
             <div className="print-title">
@@ -434,6 +453,7 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
                 {view === 'classes' && 'クラス一覧'}
                 {view === 'teacher' && `${data.teachers.find((t) => t.id === teacherId)?.name ?? ''} 先生`}
                 {view === 'class' && `${data.classes.find((c) => c.id === classId)?.name ?? ''}`}
+                {view === 'room' && (roomSingle ? `${data.rooms.find((r) => r.id === roomId)?.name ?? ''} 使用表` : '特別教室の使用表')}
               </span>
               <span className="sub">
                 作成 {created.getFullYear()}年{created.getMonth() + 1}月{created.getDate()}日
@@ -531,7 +551,51 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
             </div>
           )}
 
-          {(view === 'teacher' || view === 'class') && (
+          {view === 'room' && !roomSingle && (
+            <div className={`tt-scroll ${fitOne ? 'fit-one' : ''}`} style={{ '--rows': data.rooms.length } as React.CSSProperties}>
+              <table className="tt-table overview classes rooms">
+                <thead>
+                  <tr>
+                    <th rowSpan={2} className="name-col">
+                      特別教室
+                    </th>
+                    <th rowSpan={2} className="count-col" title="同じ時限に使える授業の数">
+                      数
+                    </th>
+                    {s.days.map((d, i) => (
+                      <th key={i} colSpan={s.periodsPerDay[i]} className="day-head">
+                        {d}
+                      </th>
+                    ))}
+                  </tr>
+                  <tr>
+                    {slotKeys.map(({ d, p }) => (
+                      <th key={`${d}-${p}`} className={`period-head ${p === 0 ? 'day-start' : ''}`}>
+                        {p + 1}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.rooms.map((r) => (
+                    <tr key={r.id}>
+                      <th className="name-col">
+                        <button type="button" className="period-btn" onClick={() => setRoomId(r.id)} title={`${r.name}の使用表を大きく出す`}>
+                          {r.name}
+                        </button>
+                      </th>
+                      <td className="count-col">{r.capacity}</td>
+                      {slotKeys.map(({ d, p, k }) => (
+                        <Cell key={k} dayStart={p === 0} cap={r.capacity} entries={idx.byRoom.get(`${r.id}|${k}`)} data={data} {...cellProps('room', r.id, { day: d, period: p })} />
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {(view === 'teacher' || view === 'class' || roomSingle) && (
             <table className="tt-table single" style={{ '--rows': maxP } as React.CSSProperties}>
               <thead>
                 <tr>
@@ -548,6 +612,10 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
                     {s.days.map((_, d) => {
                       if (p >= s.periodsPerDay[d]) return <td key={d} className="tt-cell none" />;
                       const k = `${d}-${p}`;
+                      if (roomSingle) {
+                        const cap = data.rooms.find((r) => r.id === roomId)?.capacity ?? 1;
+                        return <Cell key={d} cap={cap} entries={idx.byRoom.get(`${roomId}|${k}`)} data={data} {...cellProps('room', roomId, { day: d, period: p })} />;
+                      }
                       return view === 'teacher' ? (
                         <Cell key={d} entries={idx.byTeacher.get(`${teacherId}|${k}`)} data={data} off={offSet.get(teacherId)?.has(k)} {...cellProps('teacher', teacherId, { day: d, period: p })} />
                       ) : (

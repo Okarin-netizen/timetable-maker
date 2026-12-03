@@ -24,6 +24,8 @@ export interface CellIndex {
   byTeacher: Map<string, CellEntry[]>;
   /** キーは cellKey(クラスの id, コマ)。クラス一覧とクラス別の表で使う。 */
   byClass: Map<string, CellEntry[]>;
+  /** キーは cellKey(特別教室の id, コマ)。特別教室の表で使う。上段にクラス、下段に教科。 */
+  byRoom: Map<string, CellEntry[]>;
 }
 
 /** 教員またはクラスと、コマの組を表すキー。 */
@@ -40,6 +42,7 @@ const teachersText = (data: SchoolData, teacherIds: string[]) =>
 export function buildCellIndex(data: SchoolData): CellIndex {
   const byTeacher = new Map<string, CellEntry[]>();
   const byClass = new Map<string, CellEntry[]>();
+  const byRoom = new Map<string, CellEntry[]>();
   const push = (m: Map<string, CellEntry[]>, k: string, e: CellEntry) => {
     const v = m.get(k);
     if (v) v.push(e);
@@ -59,6 +62,7 @@ export function buildCellIndex(data: SchoolData): CellIndex {
       const locked = isLocked(l.id, l.fixed, p);
       for (const t of l.teacherIds) push(byTeacher, cellKey(t, p), { id: l.id, pos: p, locked, top: cls, bottom: short, subjectId: l.subjectId, subjectAt: 'bottom' });
       for (const c of l.classIds) push(byClass, cellKey(c, p), { id: l.id, pos: p, locked, top: short, bottom: who, subjectId: l.subjectId, subjectAt: 'top' });
+      if (l.roomId) push(byRoom, cellKey(l.roomId, p), { id: l.id, pos: p, locked, top: cls, bottom: short, subjectId: l.subjectId, subjectAt: 'bottom' });
     }
   }
   for (const m of data.meetings) {
@@ -67,7 +71,7 @@ export function buildCellIndex(data: SchoolData): CellIndex {
       for (const t of m.teacherIds) push(byTeacher, cellKey(t, p), { id: m.id, pos: p, locked, top: '', bottom: m.short || m.name, meeting: true });
     }
   }
-  return { byTeacher, byClass };
+  return { byTeacher, byClass, byRoom };
 }
 
 /** 教員の授業の時数（会議を除いて、授業が入っているコマの数）。 */
