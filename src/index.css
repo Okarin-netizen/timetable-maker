@@ -1835,7 +1835,8 @@ select.subject-select {
   color: var(--ink);
 }
 .tt-cell.focus {
-  outline: 3px solid var(--shu);
+  /* 重なりの赤い太枠と取り違えないよう、紺の点線にする */
+  outline: 3px dashed var(--board);
   outline-offset: -3px;
   animation: focus-blink 1.2s ease-in-out 2;
 }
@@ -1894,6 +1895,21 @@ select.room-select {
   padding: 4px 12px;
   font-size: 13px;
 }
+/* 動かした先にマウスを重ねたときの、重なりができる理由 */
+.move-why {
+  flex: 1 1 100%;
+  font-size: 13px;
+  padding: 6px 10px;
+  border: 1px solid var(--bad);
+  border-radius: 3px;
+  background: var(--bad-soft);
+  color: var(--bad-ink);
+}
+.move-why ul {
+  margin: 4px 0 0;
+  padding-left: 1.2em;
+}
+
 .tt-cell[tabindex] {
   cursor: pointer;
 }
@@ -2761,4 +2777,218 @@ input.search {
     break-after: auto;
     page-break-after: auto;
   }
+}
+
+/* ---------- 空いている先生（時間割の右の欄） ---------- */
+/* 時限の番号は押すと、そのコマに空いている先生を右の欄に出す。見た目は見出しの文字のまま */
+.tt-table .period-btn {
+  all: unset;
+  display: block;
+  width: 100%;
+  text-align: center;
+  cursor: pointer;
+}
+.tt-table .period-btn:hover {
+  text-decoration: underline;
+}
+.tt-table .period-btn:focus-visible {
+  outline: 2px solid var(--board);
+  outline-offset: -2px;
+}
+.tt-table .period-head.free-on {
+  background: var(--navy-soft);
+}
+@media print {
+  .tt-table .period-head.free-on {
+    background: none;
+  }
+}
+.free-panel {
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--paper);
+  padding: 8px 12px 10px;
+}
+.free-panel h3 {
+  margin: 0 0 6px;
+  font-family: var(--mincho);
+  font-size: 15px;
+  color: var(--board);
+}
+.free-pick {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.free-count {
+  margin-left: auto;
+  font-weight: 700;
+}
+.free-panel .hint {
+  font-size: 12px;
+  margin: 6px 0;
+}
+.free-list {
+  margin: 0;
+  font-size: 13px;
+}
+.free-list > div {
+  padding: 4px 0;
+  border-top: 1px solid var(--line-2);
+}
+.free-list dt {
+  font-weight: 700;
+  color: var(--board);
+}
+.free-list dd {
+  margin: 0;
+}
+.free-list small {
+  color: var(--ink-2);
+  font-size: 11px;
+}
+.free-list dd > span {
+  white-space: nowrap;
+}
+
+/* 特別教室の一覧：教室名は押すとその教室の使用表になる */
+.tt-table .name-col .period-btn {
+  text-align: left;
+}
+
+/* ---------- 入力の案内（基本設定〜自動作成の上） ---------- */
+.input-guide {
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  background: var(--paper);
+  padding: 10px 14px 12px;
+  margin-bottom: 14px;
+  font-size: 13.5px;
+}
+.ig-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.ig-head > strong {
+  font-family: var(--mincho);
+  font-size: 15px;
+  color: var(--board);
+}
+.ig-steps {
+  display: flex;
+  gap: 4px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  flex-wrap: wrap;
+}
+.ig-steps button {
+  padding: 2px 8px;
+  font-size: 12px;
+  border: 1px solid var(--line);
+  background: transparent;
+  border-radius: 3px;
+  color: var(--ink-2);
+}
+.ig-steps .ig-label {
+  margin-left: 4px;
+}
+.ig-steps li.done button {
+  color: var(--ok);
+  border-color: var(--ok);
+}
+.ig-steps li.done button::after {
+  content: ' 済';
+}
+.ig-steps li.on button {
+  color: #fff;
+  background: var(--board);
+  border-color: var(--board);
+}
+.ig-close {
+  margin-left: auto;
+  font-size: 12px;
+}
+.ig-todo {
+  margin: 10px 0 6px;
+  line-height: 1.7;
+}
+.ig-no {
+  display: inline-block;
+  font-family: var(--mincho);
+  font-weight: 700;
+  color: var(--board);
+  margin-right: 8px;
+}
+.ig-opt {
+  color: var(--ink-2);
+}
+.ig-example {
+  margin: 0 0 10px;
+  color: var(--ink-2);
+}
+.ig-example > span {
+  display: inline-block;
+  border: 1px solid var(--shu);
+  color: var(--shu);
+  font-size: 11px;
+  padding: 0 5px;
+  margin-right: 8px;
+  border-radius: 2px;
+}
+.ig-nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ig-nav button {
+  padding: 4px 12px;
+  font-size: 13px;
+}
+.ig-state {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--warn);
+}
+.ig-state.ok {
+  color: var(--ok);
+}
+
+/* ---------- 案と比べる ---------- */
+/* 違うコマは、紙に蛍光ペンで印を付けたように下半分を黄色にする */
+.tt-cell.diff {
+  background-image: linear-gradient(transparent 52%, rgba(250, 204, 21, 0.55) 52%);
+}
+.tt-cell.diff:not(.filled) {
+  background-image: repeating-linear-gradient(135deg, rgba(250, 204, 21, 0.55) 0 4px, transparent 4px 8px);
+}
+@media print {
+  .tt-cell.diff,
+  .tt-cell.diff:not(.filled) {
+    background-image: none;
+  }
+}
+.compare-panel {
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--paper);
+  padding: 8px 12px 10px;
+}
+.compare-panel h3 {
+  margin: 0 0 6px;
+  font-family: var(--mincho);
+  font-size: 15px;
+  color: var(--board);
+}
+.compare-panel select {
+  width: 100%;
+}
+.compare-panel .hint {
+  font-size: 12px;
+  margin: 6px 0 0;
 }

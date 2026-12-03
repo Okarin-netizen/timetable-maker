@@ -95,7 +95,7 @@ export function GenerateTab({ data, update, onShow, onGo }: TabProps & { onShow:
                 教員を入れる（今 {data.teachers.length}名）
                 {!data.teachers.length && onGo && (
                   <button type="button" onClick={() => onGo('teachers')}>
-                    2 教員へ
+                    二 教員へ
                   </button>
                 )}
               </li>
@@ -103,7 +103,7 @@ export function GenerateTab({ data, update, onShow, onGo }: TabProps & { onShow:
                 クラスを入れる（今 {data.classes.length}）
                 {data.teachers.length > 0 && !data.classes.length && onGo && (
                   <button type="button" onClick={() => onGo('classes')}>
-                    3 クラスへ
+                    三 クラスへ
                   </button>
                 )}
               </li>
@@ -111,7 +111,7 @@ export function GenerateTab({ data, update, onShow, onGo }: TabProps & { onShow:
                 授業を入れる（今 {data.lessons.length}件）
                 {data.teachers.length > 0 && data.classes.length > 0 && onGo && (
                   <button type="button" onClick={() => onGo('lessons')}>
-                    4 授業へ
+                    四 授業へ
                   </button>
                 )}
               </li>
@@ -140,6 +140,7 @@ export function GenerateTab({ data, update, onShow, onGo }: TabProps & { onShow:
           )}
           {lessonCount === 0 && state.phase !== 'running' && <span className="hint">授業がまだないので押せません。上の順に入力すると押せるようになります。</span>}
           {errors.length > 0 && state.phase !== 'running' && <span className="hint">点検で見つかった問題があるため、重なりが残る可能性があります。</span>}
+          {errors.length === 0 && warnings.length > 0 && state.phase !== 'running' && <span className="hint">作成前の点検で、確かめてほしいことが{warnings.length}件あります（この画面の下）。</span>}
         </div>
         {nLocked > 0 && state.phase !== 'running' && (
           <label className="inline keep-locked">
@@ -215,7 +216,7 @@ export function GenerateTab({ data, update, onShow, onGo }: TabProps & { onShow:
           </div>
         )}
         {warnings.length > 0 && (
-          <details className="issues warning">
+          <details className="issues warning" open={warnings.length <= 10}>
             <summary>確認してください（{warnings.length}件）</summary>
             <ul>
               {warnings.map((e, i) => (

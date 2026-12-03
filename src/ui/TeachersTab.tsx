@@ -58,7 +58,10 @@ export function TeachersTab({ data, update }: TabProps) {
   const add = () => {
     const t: Teacher = { id: newId('t'), name: `教員${data.teachers.length + 1}`, group: groups[groups.length - 1] ?? '', subjectIds: [], unavailable: [] };
     update((d) => ({ ...d, teachers: [...d.teachers, t] }));
+    setAddedId(t.id);
   };
+  /** 追加したばかりの教員。氏名の欄に入力の位置を移し、仮の名前を選んだ状態にする。 */
+  const [addedId, setAddedId] = useState<string | null>(null);
 
   return (
     <div className="tab-body">
@@ -128,7 +131,19 @@ export function TeachersTab({ data, update }: TabProps) {
                     </span>
                   </td>
                   <td>
-                    <input className="name" value={t.name} onChange={(e) => set(t.id, { name: e.target.value })} />
+                    <input
+                      className="name"
+                      value={t.name}
+                      onChange={(e) => set(t.id, { name: e.target.value })}
+                      autoFocus={t.id === addedId}
+                      onFocus={(e) => {
+                        if (t.id === addedId) {
+                          e.target.select();
+                          setAddedId(null);
+                        }
+                      }}
+                      aria-label="氏名"
+                    />
                   </td>
                   <td>
                     <input className="short-wide tag-input" list="groups" value={t.group} onChange={(e) => set(t.id, { group: e.target.value })} />
