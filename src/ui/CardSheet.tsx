@@ -40,7 +40,7 @@ function Card({ card, data, idx }: { card: CardData; data: SchoolData; idx: Cell
   const off = card.kind === 'teacher' ? new Set(data.teachers.find((t) => t.id === card.ownerId)?.unavailable ?? []) : new Set<string>();
   const map = card.kind === 'teacher' ? idx.byTeacher : idx.byClass;
   return (
-    <div className="card" style={{ '--row': `${cardRowMm(maxP)}mm`, '--days': s.days.length } as React.CSSProperties}>
+    <div className="biz-card" style={{ '--row': `${cardRowMm(maxP)}mm`, '--days': s.days.length } as React.CSSProperties}>
       <div className="card-head">
         <strong>{card.title}</strong>
         {card.note && <span className="card-note">{card.note}</span>}

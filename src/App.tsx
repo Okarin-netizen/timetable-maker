@@ -5,6 +5,7 @@ import { LARGE_SAMPLE, SMALL_SAMPLE, makeSample } from './model/sample';
 import { describeSaveAge, downloadJson, loadLocal, loadMarks, markChanged, markFileSaved, normalize, saveLocal } from './state/storage';
 import { Welcome } from './ui/Welcome';
 import { InputGuide } from './ui/InputGuide';
+import { DayChangeTab } from './ui/DayChangeTab';
 import { GUIDE_STEPS } from './ui/guideSteps';
 import type { GuideTab } from './ui/guideSteps';
 import { SettingsTab } from './ui/SettingsTab';
@@ -20,7 +21,7 @@ import { GuidePage } from './ui/GuidePage';
 import { VERSION } from './about';
 import type { Update } from './ui/common';
 
-type Tab = 'about' | 'guide' | 'settings' | 'teachers' | 'classes' | 'lessons' | 'meetings' | 'conditions' | 'generate' | 'timetable';
+type Tab = 'about' | 'guide' | 'settings' | 'teachers' | 'classes' | 'lessons' | 'meetings' | 'conditions' | 'generate' | 'timetable' | 'changes';
 const TABS: [Tab, string][] = [
   ['settings', '基本設定'],
   ['teachers', '教員'],
@@ -30,6 +31,7 @@ const TABS: [Tab, string][] = [
   ['conditions', '条件'],
   ['generate', '自動作成'],
   ['timetable', '時間割'],
+  ['changes', '授業変更'],
 ];
 
 /** 目次の番号。校内の文書と同じく漢数字で振る。 */
@@ -227,6 +229,7 @@ export default function App() {
         {tab === 'about' && <AboutPage />}
         {tab === 'guide' && <GuidePage />}
         {tab === 'timetable' && <TimetableTab data={data} update={update} />}
+        {tab === 'changes' && <DayChangeTab data={data} />}
       </main>
     </div>
   );

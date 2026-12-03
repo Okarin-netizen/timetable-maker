@@ -2643,7 +2643,8 @@ input.search {
   border: 1px solid var(--line);
   flex: none;
 }
-.card {
+/* 名刺サイズの1枚。画面の枠（.card）と名前を分ける（0.8.3 では .card を上書きし、基本設定などの枠が名刺の大きさになっていた） */
+.biz-card {
   box-sizing: border-box;
   width: 91mm;
   height: 55mm;
@@ -2656,7 +2657,7 @@ input.search {
   print-color-adjust: exact;
 }
 /* 切り取り線は細い点線。名刺用紙のミシン目に重ねても目立たない薄さにする */
-.cut-lines .card {
+.cut-lines .biz-card {
   outline: 0.2mm dashed #b5b5b5;
   outline-offset: -0.1mm;
 }
@@ -2991,4 +2992,104 @@ input.search {
 .compare-panel .hint {
   font-size: 12px;
   margin: 6px 0 0;
+}
+
+/* ---------- 授業変更 ---------- */
+.dc-when {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.dc-periods {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.dc-periods button {
+  padding: 2px 10px;
+  font-size: 12px;
+}
+.dc-list select {
+  max-width: 100%;
+}
+.dc-list tr.undecided td {
+  background: var(--bad-soft);
+}
+.dc-note {
+  display: block;
+  color: var(--ink-2);
+  font-size: 11px;
+}
+.dc-notice {
+  background: #fff;
+  border: 1px solid var(--line);
+  padding: 20px 24px;
+  margin-top: 8px;
+}
+.dc-notice h2 {
+  font-family: var(--mincho);
+  font-size: 20px;
+  margin: 0 0 6px;
+  color: var(--ink);
+}
+.dc-notice h2 span {
+  font-size: 16px;
+  margin-left: 8px;
+}
+.dc-absent {
+  margin: 0 0 10px;
+  font-size: 13px;
+}
+.dc-absent::before {
+  content: '不在：';
+  font-weight: 700;
+}
+.dc-table {
+  /* 枠の右端の線が用紙の端で切れないよう、少しだけ狭くする */
+  width: calc(100% - 2px);
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.dc-table th,
+.dc-table td {
+  border: 1px solid var(--rule);
+  padding: 6px 8px;
+  text-align: left;
+}
+.dc-table th {
+  background: var(--navy-soft);
+  font-family: var(--mincho);
+}
+.dc-table td.num {
+  text-align: center;
+  width: 3em;
+}
+.dc-table td.undecided {
+  color: var(--bad);
+  font-weight: 700;
+}
+.dc-foot {
+  text-align: right;
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+@media print {
+  .dc-notice {
+    border: 0;
+    padding: 0;
+    margin: 0;
+  }
+  .dc-table th {
+    background: none;
+  }
+}
+.dc-table th:first-child {
+  white-space: nowrap;
+  width: 3.5em;
+}
+.dc-notice {
+  box-sizing: border-box;
 }
