@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { usePopoverStyle } from './popover';
 
 export interface PickItem {
   id: string;
@@ -21,13 +23,27 @@ export function MultiPick({ items, value, onChange, placeholder = '選ぶ', summ
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const ref = useRef<HTMLDivElement>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const popRef = useRef<HTMLDivElement>(null);
+  const popStyle = usePopoverStyle(btnRef, open, 440, 260);
   useEffect(() => {
     if (!open) return;
     const close = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+      const t = e.target as Node;
+      if (ref.current?.contains(t) || popRef.current?.contains(t)) return;
+      setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setOpen(false);
+      btnRef.current?.focus();
     };
     document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', esc);
+    };
   }, [open]);
 
   const label = value.length === 0 ? placeholder : summary ? summary(value) : value.map((id) => items.find((i) => i.id === id)?.label ?? '?').join('・');
@@ -37,11 +53,13 @@ export function MultiPick({ items, value, onChange, placeholder = '選ぶ', summ
 
   return (
     <div className="multipick" ref={ref}>
-      <button type="button" className={`multipick-btn ${value.length ? '' : 'empty'}`} onClick={() => setOpen(!open)} title={label} aria-expanded={open}>
+      <button ref={btnRef} type="button" className={`multipick-btn ${value.length ? '' : 'empty'}`} onClick={() => setOpen(!open)} title={label} aria-expanded={open}>
         {render && value.length ? render(value) : label}
       </button>
-      {open && (
-        <div className="multipick-pop">
+      {open &&
+        popStyle &&
+        createPortal(
+        <div className="multipick-pop" ref={popRef} style={popStyle}>
           <input autoFocus placeholder="絞り込み" value={q} onChange={(e) => setQ(e.target.value)} />
           <div className="multipick-list">
             {groups.map((g) => {
@@ -75,8 +93,9 @@ export function MultiPick({ items, value, onChange, placeholder = '選ぶ', summ
             <button type="button" onClick={() => onChange([])}>すべて外す</button>
             <button type="button" className="primary" onClick={() => setOpen(false)}>閉じる</button>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body,
+        )}
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { Fragment, useMemo, useState } from 'react';
 import type { Meeting } from '../model/types';
 import { newId } from '../model/defaults';
 import { MultiPick } from './MultiPick';
+import { TableScroll } from './TableScroll';
 import { FixedEditor } from './FixedEditor';
 import type { TabProps } from './common';
 import { toCount } from './common';
@@ -24,6 +25,7 @@ export function MeetingsTab({ data, update }: TabProps) {
           ＋会議を追加
         </button>
       </div>
+      <TableScroll>
       <table className="grid-table">
         <thead>
           <tr>
@@ -93,6 +95,7 @@ export function MeetingsTab({ data, update }: TabProps) {
           ))}
         </tbody>
       </table>
+      </TableScroll>
       {data.meetings.length === 0 && <p className="empty">会議はまだありません。</p>}
     </div>
   );

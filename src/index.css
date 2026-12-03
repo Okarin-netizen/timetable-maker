@@ -302,6 +302,7 @@ main {
     display: none;
   }
   .steps button {
+    flex: none;
     white-space: nowrap;
     border-bottom: 0;
   }
@@ -333,7 +334,7 @@ main {
 }
 @media (max-width: 1000px) {
   .tab-body.two-col {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -729,6 +730,19 @@ select.subject-select {
   gap: 8px;
   align-items: flex-start;
 }
+.detail-pickers {
+  min-width: 0;
+}
+.slot-picker {
+  max-width: 100%;
+  overflow-x: auto;
+}
+@media (max-width: 1000px) {
+  .detail-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+}
 
 /* 担当コマの棒と、勤務の小さな週表 */
 .meter {
@@ -881,12 +895,11 @@ select.subject-select {
   border: 1px dashed var(--line);
 }
 .multipick-pop {
-  position: absolute;
-  z-index: 20;
-  top: calc(100% + 4px);
-  left: 0;
-  width: 440px;
-  max-width: 90vw;
+  /* 位置・幅・高さは popover.ts で画面に収まるように決める。表の枠に切られないよう body 直下に出す */
+  position: fixed;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
   background: var(--paper);
   border: 1px solid var(--board-3);
   border-radius: 3px;
@@ -896,8 +909,11 @@ select.subject-select {
 .multipick-pop > input {
   width: 100%;
   margin-bottom: 8px;
+  flex: none;
 }
 .multipick-list {
+  flex: 1 1 auto;
+  min-height: 0;
   max-height: 320px;
   overflow: auto;
 }
@@ -916,7 +932,7 @@ select.subject-select {
 }
 .multipick-items {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(112px, 100%), 1fr));
   gap: 2px 8px;
 }
 .multipick-items label {
@@ -925,11 +941,15 @@ select.subject-select {
   align-items: center;
   font-size: 13px;
   white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .multipick-foot {
   display: flex;
   justify-content: space-between;
   margin-top: 8px;
+  flex: none;
 }
 
 /* ---------- 点検と作成 ---------- */
@@ -1493,13 +1513,18 @@ select.subject-select {
 /* ---------- 授業：クラスごとの画面 ---------- */
 .lessons-layout {
   display: grid;
-  grid-template-columns: 236px minmax(0, 1fr);
+  grid-template-columns: 256px minmax(0, 1fr);
   gap: 20px;
   align-items: start;
 }
 @media (max-width: 1000px) {
   .lessons-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* 1列のときは、クラスの一覧を枠の中で送らずにそのまま並べる */
+  .class-picker {
+    position: static;
+    max-height: none;
   }
 }
 .class-picker {
@@ -1590,8 +1615,8 @@ select.subject-select {
   margin: 2px 0 0;
 }
 .week-strip {
-  flex: 1;
-  min-width: 260px;
+  flex: 1 1 260px;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1664,9 +1689,6 @@ select.subject-select {
 .cp-items {
   grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
 }
-.lessons-layout {
-  grid-template-columns: 256px minmax(0, 1fr);
-}
 .lessons-main .grid-table .wide {
   min-width: 96px;
   width: auto;
@@ -1678,7 +1700,23 @@ select.subject-select {
   width: 48px;
 }
 .table-scroll {
+  /* 表の幅を測る入れ物。下の .detail が見えている幅に合わせられるようにする */
+  container-type: inline-size;
+  margin-bottom: 12px;
+}
+/* 表が画面に入りきらないときだけ、枠の中で横に送る（TableScroll.tsx） */
+.table-scroll.over {
   overflow-x: auto;
+}
+.table-scroll > .grid-table {
+  margin-bottom: 0;
+}
+/* 表の中で開く詳細（勤務のコマなど）は、横に送っても見えている幅に収める */
+.table-scroll .detail {
+  position: sticky;
+  left: 0;
+  max-width: calc(100cqw - 16px);
+  white-space: normal;
 }
 .grid-table > thead > tr > th.wrap-head {
   white-space: normal;
@@ -2216,7 +2254,20 @@ tr.paste-bad .paste-msg {
 }
 .avoid-periods {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
+}
+.cond-body {
+  min-width: 0;
+}
+@media (max-width: 760px) {
+  .avoid-row {
+    grid-template-columns: 44px minmax(0, 1fr);
+  }
+  .avoid-periods {
+    grid-column: 1 / -1;
+    margin-bottom: 4px;
+  }
 }
 .avoid-btn {
   width: 28px;
@@ -2293,11 +2344,10 @@ tr.paste-bad .paste-msg {
   border-color: var(--board);
 }
 .help-pop {
-  position: absolute;
-  z-index: 30;
-  top: 24px;
-  left: -8px;
-  width: 260px;
+  /* 位置と幅は popover.ts で画面に収まるように決める */
+  position: fixed;
+  z-index: 40;
+  overflow-y: auto;
   padding: 10px 12px;
   background: var(--paper);
   color: var(--ink);
