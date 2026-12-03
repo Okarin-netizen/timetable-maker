@@ -2592,3 +2592,173 @@ input.search {
     font-size: 18px;
   }
 }
+
+/* ---------- 名刺サイズ（91×55mm を A4縦に10面） ---------- */
+/* 市販の名刺用紙（A4・10面）と同じ並び：上下の余白 11mm、左右の余白 14mm、2列×5段で間を空けない */
+.cards-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-bottom: 6px;
+}
+.cards-count {
+  color: var(--ink-2);
+}
+.cards-hint {
+  margin: 0 0 12px;
+}
+.card-sheets {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow-x: auto;
+}
+.card-sheet {
+  box-sizing: border-box;
+  width: 210mm;
+  height: 297mm;
+  padding: 11mm 14mm;
+  display: grid;
+  grid-template-columns: repeat(2, 91mm);
+  grid-auto-rows: 55mm;
+  align-content: start;
+  background: var(--white);
+  border: 1px solid var(--line);
+  flex: none;
+}
+.card {
+  box-sizing: border-box;
+  width: 91mm;
+  height: 55mm;
+  padding: 3mm 3mm 2.5mm;
+  overflow: hidden;
+  background: var(--white);
+  color: var(--print-ink);
+  font-family: 'BIZ UDPGothic', 'BIZ UDPゴシック', 'Yu Gothic UI', 'Meiryo', 'Hiragino Sans', sans-serif;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+/* 切り取り線は細い点線。名刺用紙のミシン目に重ねても目立たない薄さにする */
+.cut-lines .card {
+  outline: 0.2mm dashed #b5b5b5;
+  outline-offset: -0.1mm;
+}
+.card-head {
+  display: flex;
+  align-items: baseline;
+  gap: 2mm;
+  height: 6mm;
+  border-bottom: 0.4mm solid var(--board);
+  margin-bottom: 0.6mm;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.card-head strong {
+  font-family: var(--mincho);
+  font-size: 11pt;
+  line-height: 1;
+  color: var(--board);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.card-note {
+  font-size: 6.5pt;
+  color: var(--ink-2);
+}
+.card-school {
+  margin-left: auto;
+  font-family: var(--mincho);
+  font-size: 6.5pt;
+  color: var(--ink-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.card-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 7pt;
+  line-height: 1.08;
+}
+.card-table th,
+.card-table td {
+  border: 0.15mm solid #9aa0a8;
+  padding: 0 0.4mm;
+  text-align: center;
+  vertical-align: middle;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.card-table thead th {
+  height: 4mm;
+  font-family: var(--mincho);
+  font-size: 7pt;
+  font-weight: 700;
+  color: var(--board);
+  border-top: 0;
+}
+.card-table .card-p {
+  width: 3.6mm;
+  padding: 0;
+  font-family: var(--mincho);
+  font-size: 6.5pt;
+  color: var(--board);
+  border-left: 0;
+}
+.card-table tbody td,
+.card-table tbody th {
+  height: var(--row);
+}
+.card-table tr > :last-child {
+  border-right: 0;
+}
+.card-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+.card-main,
+.card-sub {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.card-main {
+  font-weight: 700;
+  font-size: min(8.5pt, calc(var(--row) * 0.44));
+}
+.card-sub {
+  font-size: min(7pt, calc(var(--row) * 0.35));
+  color: #3a4250;
+}
+/* 8時限以上は行が低いので、上段だけにする */
+.card-table.one-line .card-sub {
+  display: none;
+}
+.card-table td.none {
+  background: #ecebe6;
+}
+.card-table td.off {
+  background: repeating-linear-gradient(135deg, #fff 0 0.6mm, #e4e1da 0.6mm 1.2mm);
+}
+.card-table td.meeting .card-main {
+  font-weight: 400;
+}
+.card-table td.clash {
+  outline: 0.3mm solid var(--bad);
+  outline-offset: -0.3mm;
+}
+@media print {
+  .card-sheets {
+    display: block;
+    overflow: visible;
+  }
+  .card-sheet {
+    border: 0;
+    break-after: page;
+    page-break-after: always;
+  }
+  .card-sheet:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+}
