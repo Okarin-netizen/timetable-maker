@@ -15,8 +15,9 @@ import { blockAt, isInputFixed, isLocked, lockedCount, moveBlock, pruneLocks, su
 import { currentDraft, nextDraftName, saveDraft } from '../model/drafts';
 import type { CellEntry } from './cells';
 import { buildCellIndex, cellKey, lessonCount, sortClasses, weekSlots } from './cells';
+import { CardSheet } from './CardSheet';
 
-type View = 'overview' | 'classes' | 'teacher' | 'class';
+type View = 'overview' | 'classes' | 'teacher' | 'class' | 'cards';
 /** 選んでいるコマ（授業・会議と、そのコマの位置）。 */
 type Sel = { id: string; pos: SlotPos } | null;
 
@@ -338,6 +339,7 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
               ['classes', 'クラス一覧'],
               ['teacher', '教員別'],
               ['class', 'クラス別'],
+              ['cards', '名刺サイズ'],
             ] as [View, string][]
           ).map(([v, label]) => (
             <button type="button" key={v} className={view === v ? 'on' : ''} onClick={() => setView(v)}>
@@ -393,8 +395,10 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
         </button>
       </div>
 
+      {view === 'cards' && <CardSheet data={data} idx={idx} />}
       {/* 教員別・クラス別は1人・1クラスの表なので、全体表用のA3横ではなくA4横に大きく印刷する */}
       {(view === 'teacher' || view === 'class') && <style>{'@page { size: A4 landscape; margin: 12mm; }'}</style>}
+      {view !== 'cards' && (
       <div className={`tt-layout ${view === 'teacher' || view === 'class' ? 'single-view' : ''}`}>
         <div className="tt-main">
           <div className="doc-head">
@@ -661,6 +665,7 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
           )}
         </aside>
       </div>
+      )}
     </div>
   );
 }
