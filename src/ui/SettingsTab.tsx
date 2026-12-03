@@ -5,6 +5,7 @@ import type { TabProps } from './common';
 import { toCount, totalSlots } from './common';
 import { chipStyle, subjectHue } from './colors';
 import { ImportPanel } from './ImportPanel';
+import { TableScroll } from './TableScroll';
 
 export function SettingsTab({ data, update }: TabProps) {
   const s = data.settings;
@@ -62,6 +63,7 @@ export function SettingsTab({ data, update }: TabProps) {
         <h2>特別教室</h2>
         <p className="hint">理科室・音楽室・体育館など、同じ時限に使える授業の数が限られる場所です。授業の画面で、使う教室を選びます。</p>
         {data.rooms.length > 0 && (
+          <TableScroll>
           <table className="grid-table compact">
             <thead>
               <tr>
@@ -100,6 +102,7 @@ export function SettingsTab({ data, update }: TabProps) {
               })}
             </tbody>
           </table>
+          </TableScroll>
         )}
         <button type="button" onClick={() => update((d) => ({ ...d, rooms: [...d.rooms, { id: newId('r'), name: '新しい教室', capacity: 1 }] }))}>
           ＋特別教室を追加
@@ -109,6 +112,7 @@ export function SettingsTab({ data, update }: TabProps) {
       <section className="card">
         <h2>教科</h2>
         <p className="hint">「略称」は時間割の表に出る短い名前です。</p>
+        <TableScroll>
         <table className="grid-table compact">
           <thead>
             <tr>
@@ -142,6 +146,7 @@ export function SettingsTab({ data, update }: TabProps) {
             ))}
           </tbody>
         </table>
+        </TableScroll>
         <button type="button" onClick={() => update((d) => ({ ...d, subjects: [...d.subjects, { id: newId('sub'), name: '新しい教科', short: '新' }] }))}>
           ＋教科を追加
         </button>

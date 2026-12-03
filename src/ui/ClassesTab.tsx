@@ -5,6 +5,7 @@ import type { TabProps } from './common';
 import { PastePanel } from './PastePanel';
 import { classHours, totalSlots } from './common';
 import { Help } from './Help';
+import { TableScroll } from './TableScroll';
 
 export function ClassesTab({ data, update }: TabProps) {
   const hours = classHours(data);
@@ -46,6 +47,7 @@ export function ClassesTab({ data, update }: TabProps) {
         </div>
       </div>
       {pasting && <PastePanel kind="classes" data={data} update={update} onClose={() => setPasting(false)} />}
+      <TableScroll>
       <table className="grid-table">
         <thead>
           <tr>
@@ -110,6 +112,7 @@ export function ClassesTab({ data, update }: TabProps) {
             })}
         </tbody>
       </table>
+      </TableScroll>
       {data.classes.length === 0 && <p className="empty">クラスがまだありません。上のボタンで学年ごとに追加してください。</p>}
     </div>
   );

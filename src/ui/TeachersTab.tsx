@@ -3,6 +3,7 @@ import type { Teacher } from '../model/types';
 import { newId } from '../model/defaults';
 import { MultiPick } from './MultiPick';
 import { SlotPicker } from './SlotPicker';
+import { TableScroll } from './TableScroll';
 import { LoadMeter, MiniWeek } from './MiniWeek';
 import { chipStyle, subjectHue } from './colors';
 import type { TabProps } from './common';
@@ -82,6 +83,7 @@ export function TeachersTab({ data, update }: TabProps) {
           <option key={g} value={g} />
         ))}
       </datalist>
+      <TableScroll>
       <table className="grid-table">
         <thead>
           <tr>
@@ -219,6 +221,7 @@ export function TeachersTab({ data, update }: TabProps) {
           })}
         </tbody>
       </table>
+      </TableScroll>
       {q && data.teachers.length > 0 && !data.teachers.some(matches) && <p className="empty">「{query}」に当てはまる教員はいません。</p>}
       {data.teachers.length === 0 && <p className="empty">教員がまだいません。「＋教員を追加」か「Excelから貼り付け」で入れてください。試しに使うときは、左下の「サンプルを開く…」から例を読み込めます。</p>}
     </div>
