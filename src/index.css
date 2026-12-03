@@ -1,31 +1,32 @@
-/* Hallmark · checked: 2026-11-30 · genre: modern-minimal (inferred) · shape: app screen
- * floor: fixed 48, 7a, 34, 39a, 67, 24b, 26b, F3, F16, F24, F23
- * built: the project · redesign: polish · v2.0.0 */
 /*
-  見た目の考え方：職員室の時間割ボード。
-  左の工程バーは黒板の緑、入力面は白い紙、教科は色分けしたマグネットの駒として見せる。
-  文字は学校の配布物でも使われる BIZ UDPゴシック（Windows に標準で入っている）。
+  見た目の考え方：校内の文書（起案文書・学校だより・時間割の配布物）。
+  紙は生成りの白、見出しは BIZ UDP明朝、本文は BIZ UDPゴシック（どちらも Windows に標準で入っている）。
+  色は紺（罫・見出し・選んでいるもの）と朱（判子・注意）の2色が中心で、教科の色は小さな札に留める。
+  白黒で印刷しても読めるように、色だけで意味を伝えない。
 */
 :root {
-  --board: #22423a;
-  --board-2: #2c5349;
-  --board-3: #3c665b;
-  --chalk: #eef3ef;
-  --chalk-2: #a9c2b9;
-  --ground: #e8ecea;
-  --paper: #ffffff;
-  --ink: #17211e;
-  --ink-2: #56645f;
-  --line: #d3dad7;
-  --line-2: #e6ebe9;
-  --rule: #22423a;
-  --yellow: #f2c443;
-  --yellow-2: #e3b12a;
-  --link: #1f5c4c;
-  --bad: #b02e24;
-  --bad-soft: #fde7e4;
-  --ok: #226841;
-  --warn: #946200;
+  --board: #22365a;
+  --board-2: #33497a;
+  --board-3: #5a6d92;
+  --chalk: #ffffff;
+  --chalk-2: #c9d3e6;
+  --ground: #eeece4;
+  --paper: #fbfaf6;
+  --ink: #1c2433;
+  --ink-2: #525a66;
+  --line: #cfd2d6;
+  --line-2: #e4e5e7;
+  --rule: #525a66;
+  --yellow: #c4432c;
+  --yellow-2: #a83621;
+  --link: #22365a;
+  --bad: #b8321f;
+  --bad-soft: #fbe8e3;
+  --ok: #2c6b45;
+  --warn: #8a5a00;
+  --navy-soft: #e6ebf3;
+  --shu: #c4432c;
+  --mincho: 'BIZ UDPMincho', 'BIZ UDPMincho Medium', 'BIZ UDP明朝 Medium', 'BIZ UDP明朝', 'Yu Mincho', 'YuMincho', 'Hiragino Mincho ProN', serif;
   font-family: 'BIZ UDPGothic', 'BIZ UDPゴシック', 'Yu Gothic UI', 'Meiryo', 'Hiragino Sans', system-ui, sans-serif;
   color: var(--ink);
   background: var(--ground);
@@ -35,29 +36,29 @@
 
   /* 作業用の色 */
   --bad-ink: #6d1712;
-  --cell-line: #d3d9d6;
-  --cell-none: #e4e8e6;
+  --cell-line: #dcdee1;
+  --cell-none: #ecebe6;
   --chalk-line: rgba(238, 243, 239, 0.25);
   --ink-3: #8a9590;
-  --magnet-shade: rgba(0, 0, 0, 0.15);
-  --magnet-shade-2: rgba(0, 0, 0, 0.12);
+  --magnet-shade: transparent;
+  --magnet-shade-2: transparent;
   --off-1: #ddd8cd;
   --off-2: #c9c3b6;
   --off-3: #e6e3dc;
   --off-duty: #b8b3a8;
-  --ok-soft: #dff0e6;
-  --on-duty: #bfe0cf;
-  --panel: #f3f6f4;
+  --ok-soft: #e3efe6;
+  --on-duty: #c9d3e6;
+  --panel: #f3f2ec;
   --placeholder: #b9c1bd;
   --pop-shadow: rgba(23, 33, 30, 0.18);
   --print-ink: #0e1a16;
   --print-line: #999;
-  --row-hover: #f6f8f7;
-  --sheen: rgba(255, 255, 255, 0.07);
-  --signal-bad: #ff7a6b;
-  --signal-ok: #6fd39a;
-  --slot: #e2f1e9;
-  --slot-edge: #cfe4d8;
+  --row-hover: #f4f3ee;
+  --sheen: transparent;
+  --signal-bad: #c4432c;
+  --signal-ok: #3d8a5a;
+  --slot: #e6ebf3;
+  --slot-edge: #c9d3e6;
   --warn-bg: #fff4d9;
   --warn-ink: #5c4200;
   --warn-soft: #fff1cf;
@@ -78,8 +79,8 @@ body {
   background: var(--ground);
 }
 ::selection {
-  background: var(--yellow);
-  color: var(--board);
+  background: var(--navy-soft);
+  color: var(--ink);
 }
 input,
 textarea {
@@ -104,6 +105,19 @@ h2,
 h3 {
   font-feature-settings: 'palt';
 }
+/* 見出しは明朝。校内の文書の題と同じ声にする */
+.page-title,
+.card h2,
+.launch h2,
+.welcome h2,
+.lessons-head h3,
+.brand h1,
+.print-title strong {
+  font-family: var(--mincho);
+  font-weight: 700;
+  color: var(--board);
+  letter-spacing: 0.04em;
+}
 
 /* ---------- 全体の枠 ---------- */
 .app {
@@ -112,148 +126,126 @@ h3 {
   height: 100vh;
 }
 .rail {
-  background: var(--board);
-  color: var(--chalk);
+  background: var(--paper);
+  color: var(--ink);
+  border-right: 1px solid var(--line);
   display: flex;
   flex-direction: column;
   height: 100vh;
   overflow-y: auto;
-  padding: 20px 0 16px 16px;
-  background-image: radial-gradient(ellipse at 30% 0%, var(--sheen), transparent 60%);
+  padding: 0 0 16px;
 }
 .brand {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 16px 24px 4px;
-}
-.logo {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 6px;
-  background: var(--yellow);
-  color: var(--board);
-  font-weight: 700;
-  font-size: 21px;
-  box-shadow: inset 0 -3px 0 var(--magnet-shade);
-  flex: none;
-}
-.brand-text {
-  min-width: 0;
+  padding: 20px 16px 14px;
+  border-bottom: 2px solid var(--board);
 }
 .brand h1 {
-  font-size: 17px;
+  font-size: 19px;
   margin: 0;
-  line-height: 1.2;
+  line-height: 1.25;
 }
 .brand p {
-  margin: 2px 0 0;
+  margin: 4px 0 0;
   font-size: 12px;
-  color: var(--chalk-2);
+  color: var(--ink-2);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.toc-head {
+  margin: 14px 16px 4px;
+  font-size: 11.5px;
+  letter-spacing: 0.3em;
+  color: var(--ink-2);
+}
 .steps {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  position: relative;
-}
-.steps::before {
-  /* 手順をつなぐチョークの線 */
-  content: '';
-  position: absolute;
-  left: 21px;
-  top: 18px;
-  bottom: 18px;
-  border-left: 2px dotted var(--chalk-line);
 }
 .steps button {
-  position: relative;
-  display: flex;
+  display: grid;
+  grid-template-columns: 22px 1fr auto;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   border: 0;
+  border-bottom: 1px dotted var(--line);
+  border-radius: 0;
   background: none;
-  color: var(--chalk);
-  padding: 8px 12px 8px 8px;
-  border-radius: 8px 0 0 8px;
+  color: var(--ink);
+  padding: 8px 16px;
   cursor: pointer;
   text-align: left;
   font-size: 14.5px;
 }
 .steps button:hover {
-  background: var(--board-2);
+  background: var(--navy-soft);
 }
 .steps button.on {
-  background: var(--ground);
-  color: var(--ink);
+  background: var(--board);
+  color: var(--chalk);
   font-weight: 700;
 }
 .step-no {
-  display: inline-grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  border: 1.5px solid var(--chalk-2);
-  background: var(--board);
-  font-size: 12px;
-  flex: none;
-  position: relative;
+  font-family: var(--mincho);
+  color: var(--ink-2);
+  font-size: 13px;
 }
 .steps button.on .step-no {
-  background: var(--yellow);
-  border-color: var(--yellow);
-  color: var(--board);
-}
-.steps button:hover:not(.on) .step-no {
-  background: var(--board-2);
+  color: var(--chalk-2);
 }
 .step-label {
-  flex: 1;
+  min-width: 0;
 }
 .step-count {
   font-size: 11.5px;
-  color: var(--chalk-2);
+  color: var(--ink-2);
   font-variant-numeric: tabular-nums;
 }
 .steps button.on .step-count {
-  color: var(--ink-2);
+  color: var(--chalk-2);
 }
-.step-dot {
-  width: 8px;
-  height: 8px;
+.step-mark {
+  grid-column: 3;
+  font-size: 11px;
+  font-family: var(--mincho);
+  font-weight: 700;
+  color: var(--ok);
+  border: 1px solid currentColor;
   border-radius: 50%;
-  background: var(--signal-ok);
+  min-width: 20px;
+  height: 20px;
+  display: inline-grid;
+  place-items: center;
 }
-.step-dot.bad {
-  background: var(--signal-bad);
+.step-mark.bad {
+  color: var(--shu);
+  border-radius: 3px;
+  padding: 0 3px;
+}
+.steps button.on .step-mark {
+  color: var(--chalk);
 }
 .rail-foot {
   margin-top: auto;
-  padding-right: 16px;
+  padding: 16px 16px 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 .rail-btn,
 .rail-select {
-  background: var(--board-2);
-  border: 1px solid var(--board-3);
-  color: var(--chalk);
-  border-radius: 6px;
-  padding: 8px 8px;
+  background: var(--paper);
+  border: 1px solid var(--board);
+  color: var(--board);
+  border-radius: 3px;
+  padding: 7px 10px;
   text-align: left;
   cursor: pointer;
   width: 100%;
 }
 .rail-btn:hover,
 .rail-select:hover {
-  border-color: var(--chalk-2);
+  background: var(--navy-soft);
 }
 .rail-select option {
   color: var(--ink);
@@ -262,7 +254,7 @@ h3 {
 .save-state {
   margin: 8px 0 0;
   font-size: 11.5px;
-  color: var(--chalk-2);
+  color: var(--ink-2);
   display: flex;
   gap: 8px;
   align-items: center;
@@ -284,8 +276,10 @@ main {
   overflow-y: auto;
 }
 .page-title {
-  font-size: 24px;
+  font-size: 25px;
   margin: 2px 0 16px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
 }
 
 @media (max-width: 860px) {
@@ -304,12 +298,12 @@ main {
     flex-direction: row;
     overflow-x: auto;
   }
-  .steps::before {
+  .toc-head {
     display: none;
   }
   .steps button {
-    border-radius: 8px;
     white-space: nowrap;
+    border-bottom: 0;
   }
   .rail-foot {
     flex-direction: row;
@@ -345,13 +339,13 @@ main {
 
 .card {
   background: var(--paper);
-  border-radius: 10px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
   padding: 16px 24px;
   margin-bottom: 16px;
-  box-shadow: 0 1px 0 var(--line);
 }
 .card h2 {
-  font-size: 16px;
+  font-size: 17px;
   margin: 0 0 12px;
 }
 .hint {
@@ -365,8 +359,8 @@ main {
   padding: 32px;
   text-align: center;
   background: var(--paper);
-  border: 2px dashed var(--line);
-  border-radius: 10px;
+  border: 1px dashed var(--ink-3);
+  border-radius: 3px;
 }
 .toolbar {
   display: flex;
@@ -394,13 +388,14 @@ main {
 /* ---------- 部品 ---------- */
 button {
   background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 8px 12px;
+  border: 1px solid var(--board-3);
+  border-radius: 3px;
+  padding: 7px 12px;
   cursor: pointer;
+  color: var(--ink);
 }
 button:hover:not(:disabled) {
-  border-color: var(--board-3);
+  border-color: var(--board);
 }
 button:disabled {
   background: var(--ground);
@@ -418,15 +413,14 @@ button:active:not(:disabled) {
   filter: brightness(0.95);
 }
 button.primary {
-  background: var(--yellow);
-  border-color: var(--yellow);
-  color: var(--board);
+  background: var(--board);
+  border-color: var(--board);
+  color: var(--chalk);
   font-weight: 700;
-  box-shadow: inset 0 -2px 0 var(--magnet-shade-2);
 }
 button.primary:hover:not(:disabled) {
-  background: var(--yellow-2);
-  border-color: var(--yellow-2);
+  background: var(--board-2);
+  border-color: var(--board-2);
 }
 button.big {
   padding: 12px 28px;
@@ -487,7 +481,7 @@ button.del:hover {
 input,
 select {
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 3px;
   padding: 4px 8px;
   background: var(--white);
   min-width: 0;
@@ -525,8 +519,9 @@ label.inline {
 }
 .pill {
   font-size: 12.5px;
-  padding: 4px 12px;
-  border-radius: 12px;
+  padding: 2px 10px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
   background: var(--ok-soft);
   color: var(--ok);
 }
@@ -569,28 +564,27 @@ label.inline {
 }
 .chip {
   display: inline-block;
-  padding: 1px 8px;
-  border-radius: 4px;
+  padding: 0 6px;
+  border-radius: 2px;
   font-size: 12.5px;
   font-weight: 700;
-  background: hsl(var(--h) 72% 90%);
-  color: hsl(var(--h) 60% 26%);
-  box-shadow: inset 0 -2px 0 hsl(var(--h) 50% 78%);
+  border: 1px solid hsl(var(--h) 40% 62%);
+  background: hsl(var(--h) 60% 96%);
+  color: hsl(var(--h) 45% 28%);
 }
 select.subject-select {
-  border-color: transparent;
+  border-color: hsl(var(--h, 0) 40% 62%);
   font-weight: 700;
-  background-color: hsl(var(--h, 0) 72% 92%);
-  color: hsl(var(--h, 0) 60% 26%);
-  box-shadow: inset 3px 0 0 hsl(var(--h, 0) 60% 50%);
+  background-color: hsl(var(--h, 0) 60% 96%);
+  color: hsl(var(--h, 0) 45% 28%);
 }
 
 .grid-table td input.subject-short {
   font-weight: 700;
   text-align: center;
-  background: hsl(var(--h, 0) 72% 92%) !important;
-  color: hsl(var(--h, 0) 60% 26%);
-  box-shadow: inset 0 -2px 0 hsl(var(--h, 0) 50% 78%);
+  background: hsl(var(--h, 0) 60% 96%) !important;
+  color: hsl(var(--h, 0) 45% 28%);
+  border: 1px solid hsl(var(--h, 0) 40% 62%) !important;
 }
 .day-col .day-del {
   align-self: center;
@@ -603,13 +597,13 @@ select.subject-select {
   border-spacing: 0;
   background: var(--paper);
   width: 100%;
-  border-radius: 10px;
-  box-shadow: 0 1px 0 var(--line);
+  border: 1px solid var(--line);
+  border-radius: 3px;
 }
 .grid-table.compact {
   width: auto;
   margin-bottom: 12px;
-  box-shadow: none;
+  border: 0;
 }
 .grid-table td > *,
 .week-btn > * {
@@ -620,7 +614,7 @@ select.subject-select {
   font-weight: 700;
   font-size: 12.5px;
   color: var(--ink-2);
-  background: var(--paper);
+  background: var(--panel);
   padding: 8px 8px 8px;
   border-bottom: 2px solid var(--rule);
   position: sticky;
@@ -628,10 +622,10 @@ select.subject-select {
   z-index: 2;
 }
 .grid-table > thead > tr > th:first-child {
-  border-top-left-radius: 10px;
+  border-top-left-radius: 3px;
 }
 .grid-table > thead > tr > th:last-child {
-  border-top-right-radius: 10px;
+  border-top-right-radius: 3px;
 }
 .grid-table > tbody > tr > td {
   padding: 4px 8px;
@@ -643,7 +637,7 @@ select.subject-select {
   background: var(--row-hover);
 }
 .grid-table tr.group-start > td {
-  border-top: 2px solid var(--rule);
+  border-top: 3px double var(--rule);
 }
 /* 表の中の入力欄は、触れたときだけ枠を見せる */
 .grid-table td input:not([type='checkbox']),
@@ -685,8 +679,8 @@ select.subject-select {
   color: var(--placeholder);
 }
 .grid-table td input.tag-input {
-  background: var(--ground);
-  border-radius: 12px;
+  background: var(--panel);
+  border-radius: 3px;
   text-align: center;
   font-size: 12.5px;
 }
@@ -745,7 +739,7 @@ select.subject-select {
 .meter-bar {
   width: 64px;
   height: 6px;
-  border-radius: 3px;
+  border-radius: 0;
   background: var(--line-2);
   overflow: hidden;
 }
@@ -833,7 +827,7 @@ select.subject-select {
 .slot.on.fixed {
   background: var(--board);
   border-color: var(--board);
-  color: var(--yellow);
+  color: var(--chalk);
 }
 .swatch {
   display: inline-block;
@@ -850,13 +844,13 @@ select.subject-select {
   background: var(--board);
 }
 .slot.on.prefer {
-  background: var(--yellow-soft, #fbedc4);
-  border-color: var(--yellow-2);
+  background: #fbedc4;
+  border-color: #d9a62e;
   color: var(--warn);
 }
 .swatch.prefer {
   background: #fbedc4;
-  border: 1px solid var(--yellow-2);
+  border: 1px solid #d9a62e;
 }
 .detail-pickers {
   display: flex;
@@ -894,8 +888,9 @@ select.subject-select {
   width: 440px;
   max-width: 90vw;
   background: var(--paper);
-  border-radius: 10px;
-  box-shadow: 0 12px 32px var(--pop-shadow);
+  border: 1px solid var(--board-3);
+  border-radius: 3px;
+  box-shadow: 0 8px 20px var(--pop-shadow);
   padding: 12px;
 }
 .multipick-pop > input {
@@ -939,9 +934,10 @@ select.subject-select {
 
 /* ---------- 点検と作成 ---------- */
 .issues {
-  border-radius: 8px;
+  border-radius: 3px;
   padding: 8px 16px;
   margin: 8px 0;
+  border: 1px solid transparent;
 }
 .issues h3 {
   font-size: 13.5px;
@@ -954,6 +950,7 @@ select.subject-select {
 .issues.error {
   background: var(--bad-soft);
   color: var(--bad-ink);
+  border-color: #efc3b8;
 }
 .issues.warning {
   background: var(--warn-bg);
@@ -968,30 +965,19 @@ select.subject-select {
   font-weight: 700;
 }
 .launch {
-  background: var(--board);
-  color: var(--chalk);
-  border-radius: 12px;
-  padding: 24px 28px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-top: 3px double var(--board);
+  border-radius: 3px;
+  padding: 20px 24px;
   margin-bottom: 16px;
-  background-image: radial-gradient(ellipse at 80% 0%, var(--sheen), transparent 60%);
 }
 .launch h2 {
   font-size: 20px;
   margin: 0 0 8px;
 }
-.launch .hint {
-  color: var(--chalk-2);
-}
-.launch select {
-  background: var(--board-2);
-  color: var(--chalk);
-  border-color: var(--board-3);
-}
-.launch button:not(.primary) {
-  background: var(--board-2);
-  color: var(--chalk);
-  border-color: var(--board-3);
-}
+
 .rules {
   display: flex;
   flex-wrap: wrap;
@@ -1001,9 +987,10 @@ select.subject-select {
   list-style: none;
 }
 .rules li {
-  border: 1px solid var(--board-3);
-  border-radius: 14px;
-  padding: 2px 12px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: 2px;
+  padding: 1px 10px;
   font-size: 12.5px;
 }
 .progress {
@@ -1015,8 +1002,8 @@ select.subject-select {
 .spinner {
   width: 18px;
   height: 18px;
-  border: 3px solid var(--board-3);
-  border-top-color: var(--yellow);
+  border: 3px solid var(--line);
+  border-top-color: var(--board);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }
@@ -1032,16 +1019,19 @@ select.subject-select {
 }
 .result {
   margin-top: 16px;
-  padding: 16px 16px;
-  border-radius: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
   background: var(--paper);
   color: var(--ink);
 }
 .result.ok {
-  box-shadow: inset 4px 0 0 var(--signal-ok);
+  border-color: #b9d3c1;
+  background: #f3f8f4;
 }
 .result.bad {
-  box-shadow: inset 4px 0 0 var(--bad);
+  border-color: #efc3b8;
+  background: var(--bad-soft);
 }
 .result p {
   margin: 0 0 8px;
@@ -1051,37 +1041,102 @@ select.subject-select {
 .seg {
   display: inline-flex;
   background: var(--paper);
-  border-radius: 8px;
-  padding: 4px;
-  gap: 2px;
-  box-shadow: 0 1px 0 var(--line);
+  border: 1px solid var(--line);
+  border-radius: 3px;
 }
 .seg button {
   border: 0;
-  border-radius: 6px;
+  border-right: 1px solid var(--line);
+  border-radius: 0;
   background: transparent;
-  padding: 4px 16px;
+  padding: 5px 14px;
 }
 .seg button.on {
-  background: var(--board);
-  color: var(--chalk);
+  background: var(--navy-soft);
+  color: var(--board);
   font-weight: 700;
 }
 .print-title {
   display: flex;
   gap: 16px;
   align-items: baseline;
+  flex-wrap: wrap;
   margin: 8px 0 8px;
 }
 .print-title strong {
-  font-size: 16px;
+  font-size: 20px;
+}
+.doc-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 8px 0;
+}
+/* 決裁欄：作成・点検・固定の状態を判子で示す */
+.kessai {
+  display: grid;
+  grid-template-columns: repeat(3, 58px);
+  border: 1px solid var(--ink-2);
+  background: var(--paper);
+  text-align: center;
+  flex: none;
+}
+.kessai > div {
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--ink-2);
+}
+.kessai > div:last-child {
+  border-right: 0;
+}
+.kessai .k {
+  font-size: 11px;
+  color: var(--ink-2);
+  background: var(--panel);
+  border-bottom: 1px solid var(--ink-2);
+  padding: 1px 0;
+}
+.kessai .v {
+  height: 54px;
+  display: grid;
+  place-items: center;
+}
+.stamp {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 2px solid var(--shu);
+  color: var(--shu);
+  font-family: var(--mincho);
+  font-weight: 700;
+  font-size: 11px;
+  line-height: 1.1;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  transform: rotate(-6deg);
+}
+.kessai .stamp {
+  font-size: 10.5px;
+  letter-spacing: -0.02em;
+}
+.stamp.navy {
+  border-color: var(--board);
+  color: var(--board);
+}
+.stamp.blank {
+  border: 1px dashed var(--line);
+  color: var(--ink-3);
+  font-family: inherit;
+  font-weight: 400;
+  transform: none;
 }
 .tt-scroll {
   overflow: auto;
   max-height: calc(100vh - 190px);
-  border-radius: 8px;
+  border: 1px solid var(--rule);
   background: var(--paper);
-  box-shadow: 0 0 0 2px var(--rule);
 }
 .tt-table {
   border-collapse: collapse;
@@ -1093,42 +1148,46 @@ select.subject-select {
   border: 1px solid var(--cell-line);
 }
 .tt-table thead th {
-  background: var(--board);
-  color: var(--chalk);
-  font-weight: 700;
+  background: var(--panel);
+  color: var(--ink-2);
+  font-weight: 400;
   position: sticky;
   z-index: 2;
-  border-color: var(--board-3);
+  border-color: var(--line);
 }
 .tt-table thead tr:first-child th {
   top: 0;
 }
 .tt-table thead tr:nth-child(2) th {
   top: 23px;
-  background: var(--board-2);
+  background: var(--panel);
   font-weight: 400;
   font-size: 10.5px;
 }
 .tt-table .day-head {
-  border-left: 2px solid var(--chalk-2);
+  border-left: 1.5px solid var(--rule);
   height: 23px;
-  font-size: 12.5px;
+  font-size: 14px;
+  font-family: var(--mincho);
+  font-weight: 700;
+  color: var(--board);
 }
 .tt-table .period-head {
   width: 40px;
   min-width: 40px;
 }
 .tt-table .day-start {
-  border-left: 2px solid var(--rule);
+  border-left: 1.5px solid var(--rule);
 }
 .tt-table thead .day-start {
-  border-left-color: var(--chalk-2);
+  border-left-color: var(--rule);
 }
 .tt-table .name-col {
   text-align: left;
   padding: 0 8px;
   white-space: nowrap;
-  background: var(--row-hover);
+  background: var(--paper);
+  font-weight: 700;
   position: sticky;
   left: 0;
   z-index: 1;
@@ -1152,7 +1211,10 @@ select.subject-select {
   writing-mode: vertical-rl;
   text-orientation: upright;
   text-combine-upright: digits 2;
-  background: var(--ground);
+  background: var(--paper);
+  font-family: var(--mincho);
+  color: var(--board);
+  letter-spacing: 0.2em;
   padding: 8px 2px;
   font-size: 12px;
   width: 26px;
@@ -1178,11 +1240,11 @@ select.subject-select {
 .tt-table thead .group-col,
 .tt-table thead .count-col {
   z-index: 3;
-  background: var(--board);
-  color: var(--chalk);
+  background: var(--panel);
+  color: var(--ink-2);
 }
 .tt-table tr.group-start > * {
-  border-top: 2.5px solid var(--rule);
+  border-top: 3px double var(--rule);
 }
 .tt-cell {
   text-align: center;
@@ -1191,27 +1253,64 @@ select.subject-select {
   line-height: 1.2;
   white-space: nowrap;
 }
+/* 全体表・クラス一覧は、どのコマも同じ幅にそろえる。入りきらない文字は「…」にして、全文はコマに重ねると出る */
+.tt-table.overview {
+  --cw: 52px;
+}
+.tt-table.overview.classes {
+  --cw: 64px;
+}
+.tt-table.overview .period-head,
+.tt-table.overview .tt-cell {
+  width: var(--cw);
+  min-width: var(--cw);
+  max-width: var(--cw);
+}
+.tt-table.overview .tt-cell > div {
+  width: calc(var(--cw) - 2px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .tt-cell.chipcell {
-  background: hsl(var(--h) 75% 93%);
-  color: hsl(var(--h) 60% 20%);
+  background: var(--paper);
+  color: var(--ink);
 }
 .tt-cell.chipcell .tt-bottom {
-  color: hsl(var(--h) 70% 23%);
+  color: var(--ink);
 }
 .tt-cell.off {
-  background: repeating-linear-gradient(135deg, var(--white) 0 4px, var(--off-3) 4px 6px);
+  background: repeating-linear-gradient(135deg, var(--paper) 0 4px, var(--off-3) 4px 5px);
+}
+/* 教科の略称は枠つきの札。色は札の中だけに留め、白黒印刷でも枠で教科と分かる */
+.tt-subj {
+  display: inline-block;
+  font-size: 10.5px;
+  line-height: 1;
+  padding: 1px 3px;
+  margin-top: 2px;
+  border: 1px solid hsl(var(--h, 220) 40% 62%);
+  background: hsl(var(--h, 220) 60% 96%);
+  color: hsl(var(--h, 220) 45% 28%);
+  font-weight: 700;
+}
+/* 固定したコマは札を塗りつぶす */
+.tt-cell.locked .tt-subj {
+  background: hsl(var(--h, 220) 45% 34%);
+  border-color: hsl(var(--h, 220) 45% 34%);
+  color: var(--white);
 }
 .tt-cell.none {
   background: var(--cell-none);
 }
 .tt-cell.meeting {
-  background: var(--board);
-  color: var(--yellow);
+  background: var(--navy-soft);
+  color: var(--board);
+  font-weight: 700;
 }
 .tt-cell.clash {
   background: var(--bad-soft);
-  outline: 3px solid var(--bad);
-  outline-offset: -3px;
+  outline: 2px solid var(--bad);
+  outline-offset: -2px;
   color: var(--bad);
 }
 .tt-top {
@@ -1223,9 +1322,7 @@ select.subject-select {
 }
 .tt-table.single {
   font-size: 13px;
-  border-radius: 8px;
-  overflow: hidden;
-  box-shadow: 0 0 0 2px var(--rule);
+  border: 1px solid var(--rule);
 }
 .tt-table.single th {
   padding: 8px 12px;
@@ -1233,9 +1330,10 @@ select.subject-select {
 .tt-table.single thead th {
 }
 .tt-table.single tbody th {
-  background: var(--board);
-  color: var(--chalk);
-  border-color: var(--board-3);
+  background: var(--panel);
+  color: var(--board);
+  font-family: var(--mincho);
+  border-color: var(--line);
 }
 .tt-table.single .tt-cell {
   width: 120px;
@@ -1244,6 +1342,10 @@ select.subject-select {
 .tt-table.single .tt-top {
   font-size: 15px;
   font-weight: 700;
+}
+.tt-table.single .tt-subj {
+  font-size: 13px;
+  padding: 2px 6px;
 }
 .tt-table.single .tt-bottom {
   font-size: 13px;
@@ -1324,9 +1426,45 @@ select.subject-select {
   .tt-cell.chipcell .tt-bottom {
     color: var(--print-ink);
   }
+  /* 印刷では札の枠を外し、これまでと同じ2段の文字だけにする（A3に80名を収めるため） */
+  .tt-subj {
+    background: none !important;
+    border: 0 !important;
+    color: var(--print-ink) !important;
+    padding: 0;
+    margin: 0;
+    font-size: inherit;
+    font-weight: inherit;
+    display: inline;
+    line-height: inherit;
+  }
+  .doc-head {
+    margin: 0;
+  }
+  .print-title {
+    margin: 0 0 4px;
+  }
+  .print-title strong {
+    font-size: 16px;
+  }
+  .tt-cell.locked .tt-subj {
+    background: none !important;
+  }
+  .tt-table .day-head {
+    font-family: var(--mincho);
+  }
   .tt-cell {
     line-height: 1;
     padding: 0;
+  }
+  .tt-table.overview .period-head,
+  .tt-table.overview .tt-cell {
+    width: auto;
+    min-width: 0;
+    max-width: none;
+  }
+  .tt-table.overview .tt-cell > div {
+    width: auto;
   }
   .tt-table .name-col,
   .tt-table .count-col,
@@ -1366,9 +1504,9 @@ select.subject-select {
 }
 .class-picker {
   background: var(--paper);
-  border-radius: 10px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
   padding: 12px 16px 16px;
-  box-shadow: 0 1px 0 var(--line);
   position: sticky;
   top: 12px;
   max-height: calc(100vh - 24px);
@@ -1381,7 +1519,8 @@ select.subject-select {
   gap: 8px;
 }
 .cp-group h3 {
-  font-size: 12.5px;
+  font-family: var(--mincho);
+  font-size: 13px;
   color: var(--board);
   margin: 0;
   padding-bottom: 4px;
@@ -1410,21 +1549,17 @@ select.subject-select {
 .cp-hours {
   font-size: 11px;
   font-variant-numeric: tabular-nums;
-  border-radius: 8px;
-  padding: 0 4px;
-  background: var(--ok-soft);
+  padding: 0 2px;
   color: var(--ok);
 }
 .cp-hours.warn {
-  background: var(--warn-soft);
   color: var(--warn);
 }
 .cp-hours.bad {
-  background: var(--bad-soft);
   color: var(--bad);
+  font-weight: 700;
 }
 .cp-item.on .cp-hours {
-  background: var(--board-2);
   color: var(--chalk);
 }
 .cp-all {
@@ -1442,9 +1577,9 @@ select.subject-select {
   gap: 24px;
   flex-wrap: wrap;
   background: var(--paper);
-  border-radius: 10px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
   padding: 16px 16px;
-  box-shadow: 0 1px 0 var(--line);
   margin-bottom: 8px;
 }
 .lessons-head h3 {
@@ -1475,14 +1610,12 @@ select.subject-select {
   min-width: 0;
   height: 22px;
   box-sizing: border-box;
-  border-radius: 3px;
-  background: hsl(var(--h) 65% 62%);
-  box-shadow: inset 0 -2px 0 var(--magnet-shade-2);
+  border: 1px solid hsl(var(--h) 40% 50%);
+  background: hsl(var(--h) 55% 86%);
 }
 .ws-cells i.empty {
   background: none;
-  border: 1.5px dashed var(--line);
-  box-shadow: none;
+  border: 1px dashed var(--line);
 }
 .ws-cells i.over {
   outline: 2px solid var(--bad);
@@ -1502,8 +1635,8 @@ select.subject-select {
 /* 会議の時間：自動／固定 */
 .toggle {
   display: inline-flex;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  border: 1px solid var(--board-3);
+  border-radius: 3px;
   overflow: hidden;
 }
 .toggle button {
@@ -1660,13 +1793,13 @@ select.subject-select {
   color: var(--ink);
 }
 .tt-cell.focus {
-  outline: 3px solid var(--yellow-2);
+  outline: 3px solid var(--shu);
   outline-offset: -3px;
   animation: focus-blink 1.2s ease-in-out 2;
 }
 @keyframes focus-blink {
   50% {
-    outline-color: var(--bad);
+    outline-color: transparent;
   }
 }
 .soft-wrap {
@@ -1698,13 +1831,14 @@ select.room-select {
   flex-wrap: wrap;
   padding: 8px 12px;
   margin-bottom: 8px;
-  border-radius: 8px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
   background: var(--paper);
-  box-shadow: 0 1px 0 var(--line);
   min-height: 48px;
 }
 .edit-bar.active {
-  box-shadow: inset 4px 0 0 var(--yellow), 0 1px 0 var(--line);
+  background: var(--navy-soft);
+  border-color: var(--board-3);
 }
 .edit-msg {
   font-size: 13px;
@@ -1734,14 +1868,14 @@ select.room-select {
   top: 0;
   right: 0;
   border-style: solid;
-  border-width: 0 8px 8px 0;
-  border-color: transparent var(--ink) transparent transparent;
+  border-width: 0 7px 7px 0;
+  border-color: transparent var(--shu) transparent transparent;
 }
-.tt-cell.meeting.locked::after {
-  border-right-color: var(--yellow);
+.tt-cell.chipcell.locked::after {
+  display: none;
 }
 .tt-cell.selected {
-  outline: 3px solid var(--ink);
+  outline: 3px solid var(--board);
   outline-offset: -3px;
 }
 .tt-cell.target-ok {
@@ -1777,7 +1911,7 @@ select.room-select {
 
 /* ---------- Excel から貼り付け ---------- */
 .paste-panel {
-  box-shadow: inset 4px 0 0 var(--yellow), 0 1px 0 var(--line);
+  border-top: 3px double var(--board);
 }
 .paste-head {
   display: flex;
@@ -1807,7 +1941,7 @@ select.room-select {
 .paste-col b {
   background: var(--board);
   color: var(--chalk);
-  border-radius: 3px;
+  border-radius: 2px;
   padding: 0 4px;
   font-size: 12px;
 }
@@ -1817,7 +1951,7 @@ select.room-select {
   font-size: 13px;
   padding: 8px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 3px;
   tab-size: 12;
   resize: vertical;
 }
@@ -1890,20 +2024,22 @@ tr.paste-bad .paste-msg {
 
 /* ---------- このアプリについて ---------- */
 .about-link {
-  margin-top: 8px;
+  margin-top: 4px;
   width: 100%;
   text-align: left;
   background: transparent;
   border: 0;
-  padding: 4px 0;
-  font-size: 11.5px;
-  color: var(--chalk-2);
+  padding: 2px 0;
+  font-size: 12px;
+  color: var(--ink-2);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 .about-link:hover:not(:disabled),
 .about-link.on {
-  color: var(--chalk);
+  color: var(--board);
+  background: transparent;
+  font-weight: 700;
 }
 .changelog {
   list-style: none;
@@ -1927,10 +2063,10 @@ tr.paste-bad .paste-msg {
   font-size: 14px;
 }
 .cl-ver {
-  background: var(--board);
-  color: var(--chalk);
-  border-radius: 4px;
-  padding: 0 8px;
+  border: 1px solid var(--board);
+  color: var(--board);
+  border-radius: 2px;
+  padding: 0 6px;
   font-size: 12.5px;
 }
 .cl-date {
@@ -1950,7 +2086,8 @@ tr.paste-bad .paste-msg {
   font-size: 12.5px;
   line-height: 1.6;
   background: var(--panel);
-  border-radius: 6px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
   padding: 12px 16px;
   margin: 0 0 16px;
   max-height: 280px;
@@ -1964,11 +2101,11 @@ tr.paste-bad .paste-msg {
 /* はじめにの案内（データが空のとき） */
 .welcome {
   background: var(--paper);
-  border-radius: 10px;
+  border: 1px solid var(--line);
+  border-top: 3px double var(--board);
+  border-radius: 3px;
   padding: 20px 24px 24px;
   margin-bottom: 24px;
-  box-shadow: 0 1px 0 var(--line);
-  border-left: 4px solid var(--yellow);
   max-width: 1100px;
 }
 .welcome h2 {
@@ -1986,8 +2123,8 @@ tr.paste-bad .paste-msg {
   gap: 8px;
   text-align: left;
   padding: 16px;
-  border: 1.5px solid var(--line);
-  border-radius: 8px;
+  border: 1px solid var(--board-3);
+  border-radius: 3px;
   background: var(--paper);
   cursor: pointer;
   font: inherit;
@@ -1996,10 +2133,12 @@ tr.paste-bad .paste-msg {
 .welcome-choice:hover,
 .welcome-choice:focus-visible {
   border-color: var(--board);
-  background: var(--ground);
+  background: var(--navy-soft);
 }
 .welcome-choice strong {
   font-size: 17px;
+  font-family: var(--mincho);
+  color: var(--board);
 }
 .welcome-choice span {
   color: var(--ink-2);
@@ -2010,10 +2149,10 @@ tr.paste-bad .paste-msg {
 .save-age {
   margin: -4px 0 0;
   font-size: 11.5px;
-  color: var(--chalk-2);
+  color: var(--ink-2);
 }
 .save-age.warn {
-  color: var(--yellow);
+  color: var(--shu);
 }
 .save-age strong {
   display: block;
@@ -2021,7 +2160,7 @@ tr.paste-bad .paste-msg {
 .rail-link {
   background: none;
   border: none;
-  color: var(--chalk-2);
+  color: var(--ink-2);
   font-size: 12px;
   text-align: left;
   padding: 0;
@@ -2029,16 +2168,17 @@ tr.paste-bad .paste-msg {
   text-decoration: underline;
 }
 .rail-link:hover {
-  color: var(--chalk);
+  color: var(--board);
+  background: none;
 }
 
 /* 玉突きの候補 */
 .chains {
   background: var(--paper);
-  border-radius: 8px;
+  border: 1px solid var(--board-3);
+  border-radius: 3px;
   padding: 8px 16px 12px;
   margin-bottom: 8px;
-  border-left: 4px solid var(--board);
 }
 .chains ul {
   list-style: none;
@@ -2083,7 +2223,7 @@ tr.paste-bad .paste-msg {
   height: 26px;
   padding: 0;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: 2px;
   background: var(--paper);
   color: var(--ink-2);
   cursor: pointer;
@@ -2161,9 +2301,9 @@ tr.paste-bad .paste-msg {
   padding: 10px 12px;
   background: var(--paper);
   color: var(--ink);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.15);
+  border: 1px solid var(--board-3);
+  border-radius: 3px;
+  box-shadow: 0 6px 18px var(--pop-shadow);
   font-size: 12.5px;
   line-height: 1.6;
   white-space: normal;
@@ -2176,8 +2316,9 @@ tr.paste-bad .paste-msg {
 
 /* 自動作成の前に、次にすること */
 .next-steps {
-  background: var(--board-2);
-  border-radius: 8px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 3px;
   padding: 12px 16px;
   margin: 12px 0;
 }
@@ -2243,8 +2384,9 @@ tr.paste-bad .paste-msg {
 .import-preview {
   margin-top: 8px;
   padding: 10px 12px;
-  border-radius: 8px;
-  background: var(--ground);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--panel);
 }
 .import-preview p {
   margin: 0 0 6px;

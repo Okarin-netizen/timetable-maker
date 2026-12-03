@@ -43,6 +43,11 @@ interface CellProps {
   onDropTo: (pos: SlotPos) => void;
 }
 
+/** 教科の略称は小さな札（枠つき）にして、色がなくても教科と分かるようにする。 */
+function Label({ text, subject }: { text: string; subject: boolean }) {
+  return subject && text ? <span className="tt-subj">{text}</span> : <>{text}</>;
+}
+
 function Cell({ entries, data, off, dayStart, pos, target, selected, focus, onPick, onDragFrom, onDropTo }: CellProps) {
   const filled = !!entries && entries.length > 0;
   const clash = filled && entries.length > 1;
@@ -82,8 +87,8 @@ function Cell({ entries, data, off, dayStart, pos, target, selected, focus, onPi
     >
       {filled && (
         <>
-          <div className="tt-top">{clash ? entries.map((x) => x.top).join('/') : e!.top}</div>
-          <div className="tt-bottom">{clash ? entries.map((x) => x.bottom).join('/') : e!.bottom}</div>
+          <div className="tt-top">{clash ? entries.map((x) => x.top).join('/') : <Label text={e!.top} subject={e!.subjectAt === 'top'} />}</div>
+          <div className="tt-bottom">{clash ? entries.map((x) => x.bottom).join('/') : <Label text={e!.bottom} subject={e!.subjectAt === 'bottom'} />}</div>
         </>
       )}
     </td>
@@ -395,7 +400,7 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
         <button type="button" onClick={() => downloadTimetableXlsx(data)} title="全体表・クラス一覧・教員別・クラス別の4枚のシートを書き出します">
           Excelに書き出す
         </button>
-        <button type="button" onClick={() => window.print()}>
+        <button type="button" className="primary" onClick={() => window.print()}>
           印刷
         </button>
       </div>
@@ -479,17 +484,60 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
         </details>
       )}
 
-      <div className="print-title">
-        <strong>{s.schoolName || '時間割'}</strong>
-        <span>
-          {view === 'overview' && '全体表'}
-          {view === 'classes' && 'クラス一覧'}
-          {view === 'teacher' && `${data.teachers.find((t) => t.id === teacherId)?.name ?? ''} 先生`}
-          {view === 'class' && `${data.classes.find((c) => c.id === classId)?.name ?? ''}`}
-        </span>
-        <span className="sub">
-          作成 {created.getFullYear()}年{created.getMonth() + 1}月{created.getDate()}日
-        </span>
+      <div className="doc-head">
+        <div className="print-title">
+          <strong>{s.schoolName || '時間割'}</strong>
+          <span>
+            {view === 'overview' && '全体表'}
+            {view === 'classes' && 'クラス一覧'}
+            {view === 'teacher' && `${data.teachers.find((t) => t.id === teacherId)?.name ?? ''} 先生`}
+            {view === 'class' && `${data.classes.find((c) => c.id === classId)?.name ?? ''}`}
+          </span>
+          <span className="sub">
+            作成 {created.getFullYear()}年{created.getMonth() + 1}月{created.getDate()}日
+          </span>
+        </div>
+        {/* 校内文書の決裁欄にならい、この時間割の状態を判子で示す */}
+        <div className="kessai no-print" role="group" aria-label="この時間割の状態">
+          <div>
+            <span className="k">作成</span>
+            <span className="v">
+              <span className="stamp">
+                {created.getMonth() + 1}/{created.getDate()}
+              </span>
+            </span>
+          </div>
+          <div>
+            <span className="k">点検</span>
+            <span className="v">
+              {conflicts.length > 0 ? (
+                <span className="stamp" title="必ず守る条件に反しているところの数">
+                  重なり
+                  <br />
+                  {conflicts.length}件
+                </span>
+              ) : (
+                <span className="stamp" title="必ず守る条件はすべて満たしています">
+                  良
+                </span>
+              )}
+            </span>
+          </div>
+          <div>
+            <span className="k">固定</span>
+            <span className="v">
+              {nLocked > 0 ? (
+                <span className="stamp navy" title="時間割の画面で固定したコマの数">
+                  {nLocked}
+                  <br />
+                  コマ
+                </span>
+              ) : (
+                <span className="stamp blank">なし</span>
+              )}
+            </span>
+          </div>
+        </div>
       </div>
 
       {view === 'overview' && (
@@ -606,7 +654,7 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
           </tbody>
         </table>
       )}
-      <p className="hint no-print">斜線のコマは勤務時間外です。赤い太枠のコマは、同じ時限に2つ以上入っているところです。右上に三角の印があるコマは固定しています。</p>
+      <p className="hint no-print">斜線のコマは勤務時間外です。赤い太枠のコマは、同じ時限に2つ以上入っているところです。教科の札が塗りつぶしになっているコマ（会議は右上に朱の三角）は固定しています。</p>
     </div>
   );
 }

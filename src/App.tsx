@@ -29,6 +29,9 @@ const TABS: [Tab, string][] = [
   ['timetable', '時間割'],
 ];
 
+/** 目次の番号。校内の文書と同じく漢数字で振る。 */
+const KANJI_NUM = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
+
 export default function App() {
   const [data, setData] = useState<SchoolData>(() => loadLocal());
   // 入力済みのデータがあれば時間割の画面から、なければ基本設定から始める
@@ -91,21 +94,21 @@ export default function App() {
     <div className="app">
       <aside className="rail no-print">
         <div className="brand">
-          <span className="logo" aria-hidden>
-            時
-          </span>
-          <div className="brand-text">
-            <h1>時間割づくり</h1>
-            <p>{data.settings.schoolName || '学校名は未設定'}</p>
-          </div>
+          <h1>時間割づくり</h1>
+          <p>{data.settings.schoolName || '学校名は未設定'}</p>
         </div>
+        <p className="toc-head" aria-hidden>
+          目次
+        </p>
         <nav className="steps" role="tablist" aria-label="作成の手順">
           {TABS.map(([k, label], i) => (
             <button type="button" role="tab" key={k} aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
-              <span className="step-no">{i + 1}</span>
+              <span className="step-no" aria-label={`${i + 1}`}>
+                {KANJI_NUM[i] ?? i + 1}
+              </span>
               <span className="step-label">{label}</span>
               {counts[k] !== undefined && <span className="step-count">{counts[k]}</span>}
-              {k === 'timetable' && data.timetable && <span className={`step-dot ${data.timetable.conflicts ? 'bad' : 'ok'}`} aria-label={data.timetable.conflicts ? '重なりあり' : '作成済み'} />}
+              {k === 'timetable' && data.timetable && <span className={`step-mark ${data.timetable.conflicts ? 'bad' : 'ok'}`}>{data.timetable.conflicts ? '要確認' : '済'}</span>}
             </button>
           ))}
         </nav>
