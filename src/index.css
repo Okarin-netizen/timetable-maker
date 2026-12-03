@@ -1835,7 +1835,8 @@ select.subject-select {
   color: var(--ink);
 }
 .tt-cell.focus {
-  outline: 3px solid var(--shu);
+  /* 重なりの赤い太枠と取り違えないよう、紺の点線にする */
+  outline: 3px dashed var(--board);
   outline-offset: -3px;
   animation: focus-blink 1.2s ease-in-out 2;
 }
@@ -1894,6 +1895,21 @@ select.room-select {
   padding: 4px 12px;
   font-size: 13px;
 }
+/* 動かした先にマウスを重ねたときの、重なりができる理由 */
+.move-why {
+  flex: 1 1 100%;
+  font-size: 13px;
+  padding: 6px 10px;
+  border: 1px solid var(--bad);
+  border-radius: 3px;
+  background: var(--bad-soft);
+  color: var(--bad-ink);
+}
+.move-why ul {
+  margin: 4px 0 0;
+  padding-left: 1.2em;
+}
+
 .tt-cell[tabindex] {
   cursor: pointer;
 }
@@ -2761,4 +2777,76 @@ input.search {
     break-after: auto;
     page-break-after: auto;
   }
+}
+
+/* ---------- 空いている先生（時間割の右の欄） ---------- */
+/* 時限の番号は押すと、そのコマに空いている先生を右の欄に出す。見た目は見出しの文字のまま */
+.tt-table .period-btn {
+  all: unset;
+  display: block;
+  width: 100%;
+  text-align: center;
+  cursor: pointer;
+}
+.tt-table .period-btn:hover {
+  text-decoration: underline;
+}
+.tt-table .period-btn:focus-visible {
+  outline: 2px solid var(--board);
+  outline-offset: -2px;
+}
+.tt-table .period-head.free-on {
+  background: var(--navy-soft);
+}
+@media print {
+  .tt-table .period-head.free-on {
+    background: none;
+  }
+}
+.free-panel {
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--paper);
+  padding: 8px 12px 10px;
+}
+.free-panel h3 {
+  margin: 0 0 6px;
+  font-family: var(--mincho);
+  font-size: 15px;
+  color: var(--board);
+}
+.free-pick {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.free-count {
+  margin-left: auto;
+  font-weight: 700;
+}
+.free-panel .hint {
+  font-size: 12px;
+  margin: 6px 0;
+}
+.free-list {
+  margin: 0;
+  font-size: 13px;
+}
+.free-list > div {
+  padding: 4px 0;
+  border-top: 1px solid var(--line-2);
+}
+.free-list dt {
+  font-weight: 700;
+  color: var(--board);
+}
+.free-list dd {
+  margin: 0;
+}
+.free-list small {
+  color: var(--ink-2);
+  font-size: 11px;
+}
+.free-list dd > span {
+  white-space: nowrap;
 }
