@@ -4,6 +4,9 @@ import { emptyData } from './model/defaults';
 import { LARGE_SAMPLE, SMALL_SAMPLE, makeSample } from './model/sample';
 import { describeSaveAge, downloadJson, loadLocal, loadMarks, markChanged, markFileSaved, normalize, saveLocal } from './state/storage';
 import { Welcome } from './ui/Welcome';
+import { InputGuide } from './ui/InputGuide';
+import { GUIDE_STEPS } from './ui/guideSteps';
+import type { GuideTab } from './ui/guideSteps';
 import { SettingsTab } from './ui/SettingsTab';
 import { TeachersTab } from './ui/TeachersTab';
 import { ClassesTab } from './ui/ClassesTab';
@@ -31,6 +34,7 @@ const TABS: [Tab, string][] = [
 
 /** 目次の番号。校内の文書と同じく漢数字で振る。 */
 const KANJI_NUM = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
+const GUIDE_KEY = 'timetable-maker:input-guide';
 
 export default function App() {
   const [data, setData] = useState<SchoolData>(() => loadLocal());
@@ -40,6 +44,24 @@ export default function App() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [marks, setMarks] = useState(() => loadMarks());
   const [welcomeClosed, setWelcomeClosed] = useState(false);
+  // 入力の案内：閉じたかどうかはこのパソコンに覚えておく。時間割がまだないときは、はじめから出す
+  const [guideOff, setGuideOff] = useState(() => {
+    try {
+      const v = localStorage.getItem(GUIDE_KEY);
+      return v ? v === 'off' : !!data.timetable;
+    } catch {
+      return !!data.timetable;
+    }
+  });
+  const setGuide = (off: boolean) => {
+    setGuideOff(off);
+    try {
+      localStorage.setItem(GUIDE_KEY, off ? 'off' : 'on');
+    } catch {
+      /* 覚えておけなくても、この間は従う */
+    }
+  };
+  const guideTab = GUIDE_STEPS.some((g) => g.tab === tab) ? (tab as GuideTab) : null;
   // 読み込んだ直後のデータは「変更」として数えない
   const loadedRef = useRef<SchoolData | null>(data);
 
@@ -165,6 +187,18 @@ export default function App() {
           <p className={`save-state ${saved}`} title="データはこのパソコンのブラウザの中だけに保存され、外部には送られません">
             {saved === 'ok' ? 'このパソコンに自動保存済み' : '自動保存できませんでした'}
           </p>
+          {guideOff && (
+            <button
+              type="button"
+              className="about-link"
+              onClick={() => {
+                setGuide(false);
+                if (!guideTab) setTab('settings');
+              }}
+            >
+              入力の案内を出す
+            </button>
+          )}
           <button type="button" className={`about-link ${tab === 'guide' ? 'on' : ''}`} onClick={() => setTab('guide')}>
             使い方（操作の手引き）
           </button>
@@ -182,6 +216,7 @@ export default function App() {
             onOpen={() => fileRef.current?.click()}
           />
         )}
+        {guideTab && !guideOff && !(tab === 'settings' && !hasData && !welcomeClosed) && <InputGuide data={data} tab={guideTab} onGo={setTab} onClose={() => setGuide(true)} />}
         {tab === 'settings' && <SettingsTab data={data} update={update} />}
         {tab === 'teachers' && <TeachersTab data={data} update={update} />}
         {tab === 'classes' && <ClassesTab data={data} update={update} />}
