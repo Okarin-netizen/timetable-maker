@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { emptyData } from './defaults';
 import type { SchoolData, Timetable } from './types';
-import { currentDraft, keepBeforeRegenerate, MAX_DRAFTS, nextDraftName, removeDraft, saveDraft, switchToDraft } from './drafts';
+import { currentDraft, keepBeforeRegenerate, MAX_DRAFTS, nextDraftName, placementDiffCount, removeDraft, saveDraft, switchToDraft } from './drafts';
 
 const tt = (n: number): Timetable => ({ placements: { a: [{ day: 0, period: n }] }, createdAt: `t${n}`, conflicts: 0 });
 const withTt = (n: number): SchoolData => ({ ...emptyData(), timetable: tt(n) });
@@ -33,5 +33,14 @@ describe('時間割の案', () => {
     for (let i = 0; i < MAX_DRAFTS + 3; i++) d = { ...saveDraft(d, nextDraftName(d)), timetable: tt(i + 1) };
     expect(d.drafts!.length).toBe(MAX_DRAFTS);
     expect(nextDraftName(removeDraft(d, d.drafts![0].id))).toMatch(/^案/);
+  });
+});
+
+describe('案の違い', () => {
+  it('動かしたコマの数を数える', () => {
+    const a: Timetable = { placements: { x: [{ day: 0, period: 0 }, { day: 1, period: 1 }], y: [{ day: 2, period: 0 }] }, createdAt: '', conflicts: 0 };
+    const b: Timetable = { placements: { x: [{ day: 0, period: 0 }, { day: 3, period: 1 }], y: [{ day: 2, period: 0 }] }, createdAt: '', conflicts: 0 };
+    expect(placementDiffCount(a, b)).toBe(1);
+    expect(placementDiffCount(a, a)).toBe(0);
   });
 });

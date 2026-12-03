@@ -77,3 +77,16 @@ export function removeDraft(data: SchoolData, id: string): SchoolData {
 export function renameDraft(data: SchoolData, id: string, name: string): SchoolData {
   return { ...data, drafts: (data.drafts ?? []).map((d) => (d.id === id ? { ...d, name, auto: false } : d)) };
 }
+
+/**
+ * 2つの時間割で、置き場所が違うコマの数（授業・会議ごとに、a にあって b にないコマを数える）。
+ * 1つの授業を月1から火2へ動かしただけなら1。
+ */
+export function placementDiffCount(a: Timetable, b: Timetable): number {
+  let n = 0;
+  for (const [id, ps] of Object.entries(a.placements)) {
+    const other = new Set((b.placements[id] ?? []).map((p) => `${p.day}-${p.period}`));
+    for (const p of ps) if (!other.has(`${p.day}-${p.period}`)) n++;
+  }
+  return n;
+}

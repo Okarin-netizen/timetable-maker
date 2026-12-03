@@ -12,7 +12,7 @@ import { chipStyle, subjectHue } from './colors';
 import type { Update } from './common';
 import type { ChainSuggestion, TargetState } from '../model/edit';
 import { blockAt, isInputFixed, isLocked, lockedCount, moveBlock, pruneLocks, suggestChains, targetStates, toggleLock } from '../model/edit';
-import { currentDraft, nextDraftName, saveDraft } from '../model/drafts';
+import { currentDraft, nextDraftName, placementDiffCount, saveDraft } from '../model/drafts';
 import type { CellEntry } from './cells';
 import { buildCellIndex, cellKey, lessonCount, sortClasses, weekSlots } from './cells';
 import { CardSheet } from './CardSheet';
@@ -43,6 +43,8 @@ interface CellProps {
   selected?: boolean;
   /** 守れなかった条件の一覧から選んだコマ。 */
   focus?: boolean;
+  /** 比べている案と中身が違うコマ（その案での中身）。 */
+  diff?: { name: string; was: string };
   onPick: (e: CellEntry | undefined, pos: SlotPos, target?: TargetState) => void;
   onDragFrom: (e: CellEntry) => void;
   onDropTo: (pos: SlotPos) => void;
@@ -55,17 +57,17 @@ function Label({ text, subject }: { text: string; subject: boolean }) {
   return subject && text ? <span className="tt-subj">{text}</span> : <>{text}</>;
 }
 
-function Cell({ entries, data, off, dayStart, cap = 1, pos, target, selected, focus, onPick, onDragFrom, onDropTo, onHover }: CellProps) {
+function Cell({ entries, data, off, dayStart, cap = 1, pos, target, selected, focus, diff, onPick, onDragFrom, onDropTo, onHover }: CellProps) {
   const filled = !!entries && entries.length > 0;
   const clash = filled && entries.length > cap;
   /** 2つ以上を並べて出す（重なり、または使える数が2以上の特別教室）。 */
   const multi = filled && entries.length > 1;
   const e = filled ? entries[0] : undefined;
-  const cls = ['tt-cell', off ? 'off' : '', dayStart ? 'day-start' : '', filled ? 'filled' : '', clash ? 'clash' : '', e?.meeting ? 'meeting' : '', e?.subjectId && !multi ? 'chipcell' : '', e?.locked ? 'locked' : '', selected ? 'selected' : '', focus ? 'focus' : '', target ? `target-${target}` : '']
+  const cls = ['tt-cell', off ? 'off' : '', dayStart ? 'day-start' : '', filled ? 'filled' : '', clash ? 'clash' : '', e?.meeting ? 'meeting' : '', e?.subjectId && !multi ? 'chipcell' : '', e?.locked ? 'locked' : '', selected ? 'selected' : '', focus ? 'focus' : '', diff ? 'diff' : '', target ? `target-${target}` : '']
     .filter(Boolean)
     .join(' ');
   const interactive = filled || (target && target !== 'none');
-  const title = [filled ? entries.map((x) => `${x.top} ${x.bottom}`).join(' / ') : '', e?.locked ? '（固定）' : '', target ? TARGET_TITLE[target] : ''].filter(Boolean).join(' ');
+  const title = [filled ? entries.map((x) => `${x.top} ${x.bottom}`).join(' / ') : '', e?.locked ? '（固定）' : '', diff ? `［${diff.name}では ${diff.was || '空き'}］` : '', target ? TARGET_TITLE[target] : ''].filter(Boolean).join(' ');
   return (
     <td
       className={cls}
@@ -117,6 +119,11 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
   const [roomId, setRoomId] = useState('');
   const roomSingle = view === 'room' && data.rooms.some((r) => r.id === roomId);
   const idx = useMemo(() => buildCellIndex(data), [data]);
+  // 案と比べる：選んだ案と中身が違うコマに色を付ける
+  const [compareId, setCompareId] = useState('');
+  const compareDraft = (data.drafts ?? []).find((d) => d.id === compareId);
+  const cmpIdx = useMemo(() => (compareDraft ? buildCellIndex({ ...data, timetable: compareDraft.timetable }) : null), [compareDraft, data]);
+  const cmpCount = useMemo(() => (compareDraft && data.timetable ? placementDiffCount(data.timetable, compareDraft.timetable) : 0), [compareDraft, data.timetable]);
   const s = data.settings;
   const conflicts = useMemo(() => (data.timetable ? findConflicts(data, data.timetable.placements) : []), [data]);
   const softAll = useMemo(() => (data.timetable ? findSoftViolations(data, data.timetable.placements) : { list: [], total: 0 }), [data]);
@@ -325,10 +332,19 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
       (focus.teacherId
         ? kind === 'teacher' && rowId === focus.teacherId && !!idx.byTeacher.get(cellKey(rowId, pos))?.some((e) => !e.meeting)
         : !!(kind === 'teacher' ? idx.byTeacher : kind === 'class' ? idx.byClass : idx.byRoom).get(cellKey(rowId, pos))?.some((e) => e.id === focus.lessonId));
+    let diff: { name: string; was: string } | undefined;
+    if (cmpIdx && compareDraft) {
+      const cellsOf = (ix: typeof idx) => (kind === 'teacher' ? ix.byTeacher : kind === 'class' ? ix.byClass : ix.byRoom).get(cellKey(rowId, pos)) ?? [];
+      const now = cellsOf(idx);
+      const was = cellsOf(cmpIdx);
+      const ids = (l: CellEntry[]) => l.map((x) => x.id).sort().join(',');
+      if (ids(now) !== ids(was)) diff = { name: compareDraft.name, was: was.map((x) => `${x.top} ${x.bottom}`.trim()).join(' / ') };
+    }
     return {
       pos,
       selected,
       focus: isFocus,
+      diff,
       target: rel && !selected ? states.get(k) : undefined,
       onPick: pick(kind, rowId),
       onDragFrom: (e: CellEntry) => {
@@ -769,6 +785,24 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
                 ))}
               </ul>
             </details>
+          )}
+          {(data.drafts ?? []).length > 0 && (
+            <section className="compare-panel" aria-label="案と比べる">
+              <h3>案と比べる</h3>
+              <select value={compareDraft ? compareId : ''} onChange={(e) => setCompareId(e.target.value)} aria-label="比べる案">
+                <option value="">比べない</option>
+                {(data.drafts ?? []).map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+              {compareDraft && (
+                <p className="hint">
+                  {cmpCount === 0 ? `「${compareDraft.name}」と今の時間割は同じです。` : `「${compareDraft.name}」と比べて、置き場所が違うコマが${cmpCount}コマあります。黄色の印のコマが違うところです（コマに重ねると、その案での中身が出ます）。`}
+                </p>
+              )}
+            </section>
           )}
           <FreeTeachers data={data} pos={freePos} onChange={setFreePos} />
         </aside>

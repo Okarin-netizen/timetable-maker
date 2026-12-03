@@ -2958,3 +2958,37 @@ input.search {
 .ig-state.ok {
   color: var(--ok);
 }
+
+/* ---------- 案と比べる ---------- */
+/* 違うコマは、紙に蛍光ペンで印を付けたように下半分を黄色にする */
+.tt-cell.diff {
+  background-image: linear-gradient(transparent 52%, rgba(250, 204, 21, 0.55) 52%);
+}
+.tt-cell.diff:not(.filled) {
+  background-image: repeating-linear-gradient(135deg, rgba(250, 204, 21, 0.55) 0 4px, transparent 4px 8px);
+}
+@media print {
+  .tt-cell.diff,
+  .tt-cell.diff:not(.filled) {
+    background-image: none;
+  }
+}
+.compare-panel {
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--paper);
+  padding: 8px 12px 10px;
+}
+.compare-panel h3 {
+  margin: 0 0 6px;
+  font-family: var(--mincho);
+  font-size: 15px;
+  color: var(--board);
+}
+.compare-panel select {
+  width: 100%;
+}
+.compare-panel .hint {
+  font-size: 12px;
+  margin: 6px 0 0;
+}

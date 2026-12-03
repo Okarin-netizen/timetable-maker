@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import type { SchoolData } from '../model/types';
 import { findConflicts } from '../solver/conflicts';
 import { findSoftViolations } from '../solver/soft';
-import { currentDraft, nextDraftName, removeDraft, renameDraft, saveDraft, switchToDraft } from '../model/drafts';
+import { currentDraft, nextDraftName, placementDiffCount, removeDraft, renameDraft, saveDraft, switchToDraft } from '../model/drafts';
 import type { Update } from './common';
 import { shortDateTime } from '../model/dates';
 
@@ -17,7 +17,7 @@ export function DraftsPanel({ data, update }: { data: SchoolData; update: Update
       new Map(
         drafts.map((d) => {
           const soft = findSoftViolations(data, d.timetable.placements);
-          return [d.id, { conflicts: findConflicts(data, d.timetable.placements).length, soft: soft.list.length, penalty: soft.total }];
+          return [d.id, { conflicts: findConflicts(data, d.timetable.placements).length, soft: soft.list.length, penalty: soft.total, diff: data.timetable ? placementDiffCount(data.timetable, d.timetable) : 0 }];
         }),
       ),
     // 授業や条件が変われば数え直す
@@ -46,6 +46,7 @@ export function DraftsPanel({ data, update }: { data: SchoolData; update: Update
               <th>残した日時</th>
               <th>重なり</th>
               <th>守れなかった条件</th>
+              <th title="今の時間割と置き場所が違うコマの数。時間割の画面の「案と比べる」で、どこが違うかを色で見られます">今と違うコマ</th>
               <th></th>
             </tr>
           </thead>
@@ -63,6 +64,7 @@ export function DraftsPanel({ data, update }: { data: SchoolData; update: Update
                   <td>
                     {st.soft}か所<small>（点数 {st.penalty}）</small>
                   </td>
+                  <td>{isCur ? '—' : `${st.diff}コマ`}</td>
                   <td className="drafts-actions">
                     {isCur ? (
                       <span className="hint">今の時間割</span>
