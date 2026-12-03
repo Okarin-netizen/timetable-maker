@@ -398,12 +398,6 @@ button {
 button:hover:not(:disabled) {
   border-color: var(--board);
 }
-button:disabled {
-  background: var(--ground);
-  border-color: var(--line-2);
-  color: var(--ink-2);
-  cursor: not-allowed;
-}
 button:active:not(:disabled) {
   transform: translateY(1px);
 }
@@ -422,6 +416,16 @@ button.primary {
 button.primary:hover:not(:disabled) {
   background: var(--board-2);
   border-color: var(--board-2);
+}
+/* 押せないボタンは、色の付いたボタン（.primary など）より後に書いて必ず勝たせる。
+   地の色を消し、枠を点線にして、押せるボタンと形で見分けられるようにする */
+button:disabled,
+button.primary:disabled {
+  background: transparent;
+  border: 1px dashed var(--line);
+  color: var(--ink-3);
+  font-weight: 400;
+  cursor: not-allowed;
 }
 button.big {
   padding: 12px 28px;
@@ -2464,4 +2468,127 @@ tr.paste-bad .paste-msg {
 }
 input.search {
   width: 200px;
+}
+
+/* ---------- 時間割：表と手直しの欄を左右に並べる ---------- */
+/* コマを選んだときの操作・玉突きの候補・守れなかった条件を表の上に積むと、
+   ノートPC（1366×768）では表が数行しか見えなくなるので、右の欄にまとめる */
+.tt-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 16px;
+  align-items: start;
+}
+.tt-layout.single-view {
+  grid-template-columns: auto 300px;
+  justify-content: space-between;
+}
+.tt-side {
+  position: sticky;
+  top: 0;
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tt-side > * {
+  flex: none;
+}
+.tt-side .kessai {
+  align-self: flex-end;
+}
+.tt-side .edit-bar,
+.tt-side .chains,
+.tt-side .soft-wrap,
+.tt-side .issues {
+  margin: 0;
+}
+.tt-side .edit-msg {
+  flex: 1 1 100%;
+}
+/* 選んだコマへの操作と、元に戻す・案として残すを行で分ける */
+.tt-side .edit-bar .spacer {
+  flex: 1 1 100%;
+  height: 0;
+}
+.tt-side .chains {
+  padding: 8px 12px 12px;
+}
+.tt-side .chains li {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line-2);
+}
+.tt-side .chains li:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.tt-side .soft-wrap .ok-line {
+  margin: 0;
+}
+@media (max-width: 1180px) {
+  .tt-layout,
+  .tt-layout.single-view {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tt-side {
+    position: static;
+    max-height: none;
+    order: -1;
+  }
+}
+@media print {
+  .tt-layout,
+  .tt-layout.single-view {
+    display: block;
+  }
+}
+
+/* ---------- 教員別・クラス別の印刷（A4横に大きく） ---------- */
+@media print {
+  .single-view .print-title strong {
+    font-size: 20px;
+  }
+  .single-view .print-title span {
+    font-size: 16px;
+  }
+  .tt-table.single {
+    width: 100%;
+    table-layout: fixed;
+    font-size: 14px;
+    border: 1.5px solid var(--print-ink);
+  }
+  .tt-table.single thead th:first-child,
+  .tt-table.single tbody th {
+    width: 12mm;
+    padding: 0;
+    font-size: 16px;
+  }
+  .tt-table.single thead tr:first-child th {
+    height: 9mm;
+    font-size: 16px;
+    font-family: var(--mincho);
+    font-weight: 700;
+  }
+  .tt-table.single tbody tr {
+    /* A4横（余白12mm）の高さ 186mm から、題と見出し行を引いた残りを時限の数で割る */
+    height: calc(160mm / max(var(--rows), 1));
+  }
+  .tt-table.single .tt-cell {
+    width: auto;
+    height: calc(160mm / max(var(--rows), 1));
+    line-height: 1.25;
+    padding: 2mm;
+  }
+  .tt-table.single .tt-top {
+    font-size: 24px;
+    font-weight: 700;
+  }
+  .tt-table.single .tt-bottom,
+  .tt-table.single .tt-subj {
+    font-size: 18px;
+  }
 }

@@ -376,27 +376,15 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
         {(view === 'overview' || view === 'classes') && (
           <label className="inline">
             <input type="checkbox" checked={dense} onChange={(e) => setDense(e.target.checked)} />
-            行を詰めて表示
+            行を詰める
           </label>
         )}
         {(view === 'overview' || view === 'classes') && (
           <label className="inline" title="印刷するとき、表をA3横の用紙1枚に収めます。外すと、字を大きくして2枚以上に分けます">
             <input type="checkbox" checked={fitOne} onChange={(e) => setFitOne(e.target.checked)} />
-            印刷をA3の1枚に収める
+            A3の1枚に印刷
           </label>
         )}
-        <button
-          type="button"
-          disabled={!!currentDraft(data)}
-          title={currentDraft(data) ? `今の時間割は「${currentDraft(data)?.name}」として残っています` : '今の時間割を案として残します。案の一覧は「自動作成」の画面にあります'}
-          onClick={() => {
-            const name = nextDraftName(data);
-            update((d) => saveDraft(d, name));
-            setNotice({ text: `今の時間割を「${name}」として残しました。案の一覧は「自動作成」の画面にあります。` });
-          }}
-        >
-          案として残す
-        </button>
         <button type="button" onClick={() => downloadTimetableXlsx(data)} title="全体表・クラス一覧・教員別・クラス別の4枚のシートを書き出します">
           Excelに書き出す
         </button>
@@ -405,256 +393,274 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
         </button>
       </div>
 
-      <div className={`edit-bar no-print ${sel ? 'active' : ''}`} role="status">
-        {sel ? (
-          <>
-            <span className="edit-msg">
-              <strong>{activityLabel(data, sel.id)}</strong>（{where(selBlock)}）を選んでいます。{selInputFixed ? '授業・会議の画面で固定したコマなので、ここでは動かせません。' : selLocked ? '固定しているので、動かすには固定を外してください。' : '動かしたい先のコマをクリックするか、ドラッグしてください。緑の枠はそのまま動かせる場所、青の枠は入れ替えになる場所です。薄いコマへ動かすと重なりができます。'}
-            </span>
-            {!selInputFixed && (
-              <button type="button" onClick={() => tt && commit(toggleLock(data, tt, sel.id, selBlock[0]), selLocked ? `${activityLabel(data, sel.id)}（${where(selBlock)}）の固定を外しました。` : `${activityLabel(data, sel.id)}（${where(selBlock)}）を固定しました。`)}>
-                {selLocked ? '固定を外す' : '固定する'}
-              </button>
-            )}
-            {!selInputFixed && !selLocked && (
-              <button type="button" onClick={findChains} disabled={chains?.list === null} title="そのままでは重なりができる先へ、ほかのコマを順に動かして置く手順を探します">
-                玉突きの候補を探す
-              </button>
-            )}
-            <button type="button" onClick={() => setSel(null)}>
-              選ぶのをやめる
-            </button>
-          </>
-        ) : (
-          <span className={`edit-msg ${notice?.bad ? 'bad' : ''}`}>{notice ? notice.text : 'コマをクリックすると、動かしたり固定したりできます。手で動かしたコマは自動で固定され、作り直しても残せます。'}</span>
-        )}
-        <span className="spacer" />
-        {nLocked > 0 && !sel && (
-          <button type="button" onClick={() => tt && commit({ ...tt, locked: {} }, `固定していた${nLocked}コマをすべて外しました。`)}>
-            固定をすべて外す（{nLocked}）
-          </button>
-        )}
-        <button type="button" onClick={undo} disabled={past.length === 0} title="元に戻す（Ctrl+Z）">
-          元に戻す
-        </button>
-        <button type="button" onClick={redo} disabled={future.length === 0} title="やり直す（Ctrl+Y）">
-          やり直す
-        </button>
-      </div>
-
-      {sel && chains && chains.key === selKey && (
-        <div className="chains no-print" role="region" aria-label="玉突きの候補">
-          {chains.list === null && <p className="hint">探しています…</p>}
-          {chains.list?.length === 0 && <p className="hint">重なりを増やさずに動かせる手順は見つかりませんでした。緑・青の枠の場所へ動かすか、固定を外して「残りだけを作り直す」を試してください。</p>}
-          {chains.list && chains.list.length > 0 && (
-            <>
-              <p className="hint">
-                そのままでは重なりができる先へ、ほかのコマを順に動かして置く手順です。できれば守る条件の点数が少ない順に並べています（今の点数 {softTotal}）。
-              </p>
-              <ul>
-                {chains.list.map((c, i) => (
-                  <li key={i}>
-                    <button type="button" className="primary" onClick={() => applyChain(c)}>
-                      {where([c.target])}へ置く
-                    </button>
-                    <span>
-                      {c.steps.map((st) => `${activityLabel(data, st.id)} ${where(st.from)}→${where(st.to)}`).join('、')}
-                      <small>（点数 {c.softPenalty}）</small>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </div>
-      )}
-      {conflicts.length === 0 && (
-        <div className="no-print soft-wrap">
-          <SoftReport data={data} list={softList} onPick={pickViolation} />
-        </div>
-      )}
-      {conflicts.length > 0 && (
-        <details className="issues error no-print">
-          <summary>必ず守る条件に反しているところが{conflicts.length}か所あります（赤い太枠のコマ）</summary>
-          <ul>
-            {conflicts.slice(0, 50).map((c, i) => (
-              <li key={i}>{describeConflict(c, data)}</li>
-            ))}
-          </ul>
-        </details>
-      )}
-
-      <div className="doc-head">
-        <div className="print-title">
-          <strong>{s.schoolName || '時間割'}</strong>
-          <span>
-            {view === 'overview' && '全体表'}
-            {view === 'classes' && 'クラス一覧'}
-            {view === 'teacher' && `${data.teachers.find((t) => t.id === teacherId)?.name ?? ''} 先生`}
-            {view === 'class' && `${data.classes.find((c) => c.id === classId)?.name ?? ''}`}
-          </span>
-          <span className="sub">
-            作成 {created.getFullYear()}年{created.getMonth() + 1}月{created.getDate()}日
-          </span>
-        </div>
-        {/* 校内文書の決裁欄にならい、この時間割の状態を判子で示す */}
-        <div className="kessai no-print" role="group" aria-label="この時間割の状態">
-          <div>
-            <span className="k">作成</span>
-            <span className="v">
-              <span className="stamp">
-                {created.getMonth() + 1}/{created.getDate()}
+      {/* 教員別・クラス別は1人・1クラスの表なので、全体表用のA3横ではなくA4横に大きく印刷する */}
+      {(view === 'teacher' || view === 'class') && <style>{'@page { size: A4 landscape; margin: 12mm; }'}</style>}
+      <div className={`tt-layout ${view === 'teacher' || view === 'class' ? 'single-view' : ''}`}>
+        <div className="tt-main">
+          <div className="doc-head">
+            <div className="print-title">
+              <strong>{s.schoolName || '時間割'}</strong>
+              <span>
+                {view === 'overview' && '全体表'}
+                {view === 'classes' && 'クラス一覧'}
+                {view === 'teacher' && `${data.teachers.find((t) => t.id === teacherId)?.name ?? ''} 先生`}
+                {view === 'class' && `${data.classes.find((c) => c.id === classId)?.name ?? ''}`}
               </span>
-            </span>
+              <span className="sub">
+                作成 {created.getFullYear()}年{created.getMonth() + 1}月{created.getDate()}日
+              </span>
+            </div>
           </div>
-          <div>
-            <span className="k">点検</span>
-            <span className="v">
-              {conflicts.length > 0 ? (
-                <span className="stamp" title="必ず守る条件に反しているところの数">
-                  重なり
-                  <br />
-                  {conflicts.length}件
-                </span>
-              ) : (
-                <span className="stamp" title="必ず守る条件はすべて満たしています">
-                  良
-                </span>
-              )}
-            </span>
-          </div>
-          <div>
-            <span className="k">固定</span>
-            <span className="v">
-              {nLocked > 0 ? (
-                <span className="stamp navy" title="時間割の画面で固定したコマの数">
-                  {nLocked}
-                  <br />
-                  コマ
-                </span>
-              ) : (
-                <span className="stamp blank">なし</span>
-              )}
-            </span>
-          </div>
-        </div>
-      </div>
 
-      {view === 'overview' && (
-        <div className={`tt-scroll ${dense ? 'dense' : ''} ${fitOne ? 'fit-one' : ''}`} style={{ '--rows': data.teachers.length } as React.CSSProperties}>
-          <table className="tt-table overview">
-            <thead>
-              <tr>
-                <th rowSpan={2} className="group-col" aria-label="学年団"></th>
-                <th rowSpan={2} className="name-col">
-                  氏名
-                </th>
-                <th rowSpan={2} className="count-col">
-                  時数
-                </th>
-                {s.days.map((d, i) => (
-                  <th key={i} colSpan={s.periodsPerDay[i]} className="day-head">
-                    {d}
-                  </th>
-                ))}
-              </tr>
-              <tr>
-                {slotKeys.map(({ d, p }) => (
-                  <th key={`${d}-${p}`} className={`period-head ${p === 0 ? 'day-start' : ''}`}>
-                    {p + 1}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {data.teachers.map((t, i) => {
-                const span = groupSpans.get(i);
-                const count = lessonCount(idx, data, t.id);
-                return (
-                  <tr key={t.id} className={span && i > 0 ? 'group-start' : ''}>
-                    {span && (
-                      <th rowSpan={span} className="group-col">
-                        {t.group}
+          {view === 'overview' && (
+            <div className={`tt-scroll ${dense ? 'dense' : ''} ${fitOne ? 'fit-one' : ''}`} style={{ '--rows': data.teachers.length } as React.CSSProperties}>
+              <table className="tt-table overview">
+                <thead>
+                  <tr>
+                    <th rowSpan={2} className="group-col" aria-label="学年団"></th>
+                    <th rowSpan={2} className="name-col">
+                      氏名
+                    </th>
+                    <th rowSpan={2} className="count-col">
+                      時数
+                    </th>
+                    {s.days.map((d, i) => (
+                      <th key={i} colSpan={s.periodsPerDay[i]} className="day-head">
+                        {d}
                       </th>
-                    )}
-                    <th className="name-col">{t.name}</th>
-                    <td className="count-col">{count}</td>
-                    {slotKeys.map(({ d, p, k }) => (
-                      <Cell key={k} dayStart={p === 0} entries={idx.byTeacher.get(`${t.id}|${k}`)} data={data} off={offSet.get(t.id)?.has(k)} {...cellProps('teacher', t.id, { day: d, period: p })} />
                     ))}
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
+                  <tr>
+                    {slotKeys.map(({ d, p }) => (
+                      <th key={`${d}-${p}`} className={`period-head ${p === 0 ? 'day-start' : ''}`}>
+                        {p + 1}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.teachers.map((t, i) => {
+                    const span = groupSpans.get(i);
+                    const count = lessonCount(idx, data, t.id);
+                    return (
+                      <tr key={t.id} className={span && i > 0 ? 'group-start' : ''}>
+                        {span && (
+                          <th rowSpan={span} className="group-col">
+                            {t.group}
+                          </th>
+                        )}
+                        <th className="name-col">{t.name}</th>
+                        <td className="count-col">{count}</td>
+                        {slotKeys.map(({ d, p, k }) => (
+                          <Cell key={k} dayStart={p === 0} entries={idx.byTeacher.get(`${t.id}|${k}`)} data={data} off={offSet.get(t.id)?.has(k)} {...cellProps('teacher', t.id, { day: d, period: p })} />
+                        ))}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
 
-      {view === 'classes' && (
-        <div className={`tt-scroll ${dense ? 'dense' : ''} ${fitOne ? 'fit-one' : ''}`} style={{ '--rows': data.classes.length } as React.CSSProperties}>
-          <table className="tt-table overview classes">
-            <thead>
-              <tr>
-                <th rowSpan={2} className="name-col">
-                  クラス
-                </th>
-                {s.days.map((d, i) => (
-                  <th key={i} colSpan={s.periodsPerDay[i]} className="day-head">
-                    {d}
-                  </th>
-                ))}
-              </tr>
-              <tr>
-                {slotKeys.map(({ d, p }) => (
-                  <th key={`${d}-${p}`} className={`period-head ${p === 0 ? 'day-start' : ''}`}>
-                    {p + 1}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {sortedClasses.map((c, i) => (
-                <tr key={c.id} className={i > 0 && (sortedClasses[i - 1].grade !== c.grade || sortedClasses[i - 1].kind !== c.kind) ? 'group-start' : ''}>
-                  <th className="name-col">{c.name}</th>
-                  {slotKeys.map(({ d, p, k }) => (
-                    <Cell key={k} dayStart={p === 0} entries={idx.byClass.get(`${c.id}|${k}`)} data={data} {...cellProps('class', c.id, { day: d, period: p })} />
+          {view === 'classes' && (
+            <div className={`tt-scroll ${dense ? 'dense' : ''} ${fitOne ? 'fit-one' : ''}`} style={{ '--rows': data.classes.length } as React.CSSProperties}>
+              <table className="tt-table overview classes">
+                <thead>
+                  <tr>
+                    <th rowSpan={2} className="name-col">
+                      クラス
+                    </th>
+                    {s.days.map((d, i) => (
+                      <th key={i} colSpan={s.periodsPerDay[i]} className="day-head">
+                        {d}
+                      </th>
+                    ))}
+                  </tr>
+                  <tr>
+                    {slotKeys.map(({ d, p }) => (
+                      <th key={`${d}-${p}`} className={`period-head ${p === 0 ? 'day-start' : ''}`}>
+                        {p + 1}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {sortedClasses.map((c, i) => (
+                    <tr key={c.id} className={i > 0 && (sortedClasses[i - 1].grade !== c.grade || sortedClasses[i - 1].kind !== c.kind) ? 'group-start' : ''}>
+                      <th className="name-col">{c.name}</th>
+                      {slotKeys.map(({ d, p, k }) => (
+                        <Cell key={k} dayStart={p === 0} entries={idx.byClass.get(`${c.id}|${k}`)} data={data} {...cellProps('class', c.id, { day: d, period: p })} />
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {(view === 'teacher' || view === 'class') && (
+            <table className="tt-table single" style={{ '--rows': maxP } as React.CSSProperties}>
+              <thead>
+                <tr>
+                  <th></th>
+                  {s.days.map((d, i) => (
+                    <th key={i}>{d}</th>
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {Array.from({ length: maxP }, (_, p) => (
+                  <tr key={p}>
+                    <th>{p + 1}</th>
+                    {s.days.map((_, d) => {
+                      if (p >= s.periodsPerDay[d]) return <td key={d} className="tt-cell none" />;
+                      const k = `${d}-${p}`;
+                      return view === 'teacher' ? (
+                        <Cell key={d} entries={idx.byTeacher.get(`${teacherId}|${k}`)} data={data} off={offSet.get(teacherId)?.has(k)} {...cellProps('teacher', teacherId, { day: d, period: p })} />
+                      ) : (
+                        <Cell key={d} entries={idx.byClass.get(`${classId}|${k}`)} data={data} {...cellProps('class', classId, { day: d, period: p })} />
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          <p className="hint no-print">斜線のコマは勤務時間外です。赤い太枠のコマは、同じ時限に2つ以上入っているところです。教科の札が塗りつぶしになっているコマ（会議は右上に朱の三角）は固定しています。</p>
         </div>
-      )}
-
-      {(view === 'teacher' || view === 'class') && (
-        <table className="tt-table single">
-          <thead>
-            <tr>
-              <th></th>
-              {s.days.map((d, i) => (
-                <th key={i}>{d}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {Array.from({ length: maxP }, (_, p) => (
-              <tr key={p}>
-                <th>{p + 1}</th>
-                {s.days.map((_, d) => {
-                  if (p >= s.periodsPerDay[d]) return <td key={d} className="tt-cell none" />;
-                  const k = `${d}-${p}`;
-                  return view === 'teacher' ? (
-                    <Cell key={d} entries={idx.byTeacher.get(`${teacherId}|${k}`)} data={data} off={offSet.get(teacherId)?.has(k)} {...cellProps('teacher', teacherId, { day: d, period: p })} />
-                  ) : (
-                    <Cell key={d} entries={idx.byClass.get(`${classId}|${k}`)} data={data} {...cellProps('class', classId, { day: d, period: p })} />
-                  );
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-      <p className="hint no-print">斜線のコマは勤務時間外です。赤い太枠のコマは、同じ時限に2つ以上入っているところです。教科の札が塗りつぶしになっているコマ（会議は右上に朱の三角）は固定しています。</p>
+        <aside className="tt-side no-print" aria-label="手直し">
+          {/* 校内文書の決裁欄にならい、この時間割の状態を判子で示す */}
+          <div className="kessai no-print" role="group" aria-label="この時間割の状態">
+            <div>
+              <span className="k">作成</span>
+              <span className="v">
+                <span className="stamp">
+                  {created.getMonth() + 1}/{created.getDate()}
+                </span>
+              </span>
+            </div>
+            <div>
+              <span className="k">点検</span>
+              <span className="v">
+                {conflicts.length > 0 ? (
+                  <span className="stamp" title="必ず守る条件に反しているところの数">
+                    重なり
+                    <br />
+                    {conflicts.length}件
+                  </span>
+                ) : (
+                  <span className="stamp" title="必ず守る条件はすべて満たしています">
+                    良
+                  </span>
+                )}
+              </span>
+            </div>
+            <div>
+              <span className="k">固定</span>
+              <span className="v">
+                {nLocked > 0 ? (
+                  <span className="stamp navy" title="時間割の画面で固定したコマの数">
+                    {nLocked}
+                    <br />
+                    コマ
+                  </span>
+                ) : (
+                  <span className="stamp blank">なし</span>
+                )}
+              </span>
+            </div>
+          </div>
+          <div className={`edit-bar no-print ${sel ? 'active' : ''}`} role="status">
+            {sel ? (
+              <>
+                <span className="edit-msg">
+                  <strong>{activityLabel(data, sel.id)}</strong>（{where(selBlock)}）を選んでいます。{selInputFixed ? '授業・会議の画面で固定したコマなので、ここでは動かせません。' : selLocked ? '固定しているので、動かすには固定を外してください。' : '動かしたい先のコマをクリックするか、ドラッグしてください。緑の枠はそのまま動かせる場所、青の枠は入れ替えになる場所です。薄いコマへ動かすと重なりができます。'}
+                </span>
+                {!selInputFixed && (
+                  <button type="button" onClick={() => tt && commit(toggleLock(data, tt, sel.id, selBlock[0]), selLocked ? `${activityLabel(data, sel.id)}（${where(selBlock)}）の固定を外しました。` : `${activityLabel(data, sel.id)}（${where(selBlock)}）を固定しました。`)}>
+                    {selLocked ? '固定を外す' : '固定する'}
+                  </button>
+                )}
+                {!selInputFixed && !selLocked && (
+                  <button type="button" onClick={findChains} disabled={chains?.list === null} title="そのままでは重なりができる先へ、ほかのコマを順に動かして置く手順を探します">
+                    玉突きの候補を探す
+                  </button>
+                )}
+                <button type="button" onClick={() => setSel(null)}>
+                  選ぶのをやめる
+                </button>
+              </>
+            ) : (
+              <span className={`edit-msg ${notice?.bad ? 'bad' : ''}`}>{notice ? notice.text : 'コマをクリックすると、動かしたり固定したりできます。手で動かしたコマは自動で固定され、作り直しても残せます。'}</span>
+            )}
+            <span className="spacer" />
+            {nLocked > 0 && !sel && (
+              <button type="button" onClick={() => tt && commit({ ...tt, locked: {} }, `固定していた${nLocked}コマをすべて外しました。`)}>
+                固定をすべて外す（{nLocked}）
+              </button>
+            )}
+            <button type="button" onClick={undo} disabled={past.length === 0} title="元に戻す（Ctrl+Z）">
+              元に戻す
+            </button>
+            <button type="button" onClick={redo} disabled={future.length === 0} title="やり直す（Ctrl+Y）">
+              やり直す
+            </button>
+            <button
+              type="button"
+              disabled={!!currentDraft(data)}
+              title={currentDraft(data) ? `今の時間割は「${currentDraft(data)?.name}」として残っています` : '今の時間割を案として残します。案の一覧は「自動作成」の画面にあります'}
+              onClick={() => {
+                const name = nextDraftName(data);
+                update((d) => saveDraft(d, name));
+                setNotice({ text: `今の時間割を「${name}」として残しました。案の一覧は「自動作成」の画面にあります。` });
+              }}
+            >
+              案として残す
+            </button>
+          </div>
+          {sel && chains && chains.key === selKey && (
+            <div className="chains no-print" role="region" aria-label="玉突きの候補">
+              {chains.list === null && <p className="hint">探しています…</p>}
+              {chains.list?.length === 0 && <p className="hint">重なりを増やさずに動かせる手順は見つかりませんでした。緑・青の枠の場所へ動かすか、固定を外して「残りだけを作り直す」を試してください。</p>}
+              {chains.list && chains.list.length > 0 && (
+                <>
+                  <p className="hint">
+                    そのままでは重なりができる先へ、ほかのコマを順に動かして置く手順です。できれば守る条件の点数が少ない順に並べています（今の点数 {softTotal}）。
+                  </p>
+                  <ul>
+                    {chains.list.map((c, i) => (
+                      <li key={i}>
+                        <button type="button" className="primary" onClick={() => applyChain(c)}>
+                          {where([c.target])}へ置く
+                        </button>
+                        <span>
+                          {c.steps.map((st) => `${activityLabel(data, st.id)} ${where(st.from)}→${where(st.to)}`).join('、')}
+                          <small>（点数 {c.softPenalty}）</small>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </div>
+          )}
+          {conflicts.length === 0 && (
+            <div className="no-print soft-wrap">
+              <SoftReport data={data} list={softList} onPick={pickViolation} />
+            </div>
+          )}
+          {conflicts.length > 0 && (
+            <details className="issues error no-print">
+              <summary>必ず守る条件に反しているところが{conflicts.length}か所あります（赤い太枠のコマ）</summary>
+              <ul>
+                {conflicts.slice(0, 50).map((c, i) => (
+                  <li key={i}>{describeConflict(c, data)}</li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </aside>
+      </div>
     </div>
   );
 }

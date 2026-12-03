@@ -138,6 +138,7 @@ export function GenerateTab({ data, update, onShow, onGo }: TabProps & { onShow:
               {data.timetable ? '作り直す' : '作成する'}
             </button>
           )}
+          {lessonCount === 0 && state.phase !== 'running' && <span className="hint">授業がまだないので押せません。上の順に入力すると押せるようになります。</span>}
           {errors.length > 0 && state.phase !== 'running' && <span className="hint">点検で見つかった問題があるため、重なりが残る可能性があります。</span>}
         </div>
         {nLocked > 0 && state.phase !== 'running' && (
