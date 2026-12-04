@@ -7,15 +7,23 @@ interface Props {
   onToggle: (key: string) => void;
   /** 選ばれたコマの意味（凡例に出す）。 */
   legend: string;
+  /** 表の上に出す見出し。同じ形の表が並ぶとき、どちらの表か分かるように付ける。 */
+  title?: string;
   /** 選んだコマの印。off：勤務時間外（×）、fixed：固定（●）、prefer：できれば空けたい（△）。 */
   tone?: 'off' | 'fixed' | 'prefer';
 }
 
 /** 曜日×時限の表をクリックしてコマを選ぶ。勤務時間外や固定コマの指定に使う。 */
-export function SlotPicker({ settings, selected, onToggle, legend, tone = 'off' }: Props) {
+export function SlotPicker({ settings, selected, onToggle, legend, title, tone = 'off' }: Props) {
   const maxP = Math.max(0, ...settings.periodsPerDay);
   return (
     <div className="slot-picker">
+      {title && (
+        <h4 className="slot-picker-title">
+          <span className={`swatch ${tone}`}></span>
+          {title}
+        </h4>
+      )}
       <table>
         <thead>
           <tr>
@@ -48,7 +56,7 @@ export function SlotPicker({ settings, selected, onToggle, legend, tone = 'off' 
         </tbody>
       </table>
       <p className="hint">
-        <span className={`swatch ${tone}`}></span>
+        {!title && <span className={`swatch ${tone}`}></span>}
         {legend}
       </p>
     </div>

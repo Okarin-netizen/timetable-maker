@@ -195,14 +195,16 @@ export function TeachersTab({ data, update }: TabProps) {
                           <SlotPicker
                             settings={data.settings}
                             selected={new Set(t.unavailable)}
-                            legend="授業・会議を入れないコマ（勤務時間外）"
+                            title="勤務時間外（×）"
+                            legend="授業・会議を入れないコマです。押すと × が付きます"
                             onToggle={(k) => set(t.id, { unavailable: t.unavailable.includes(k) ? t.unavailable.filter((x) => x !== k) : [...t.unavailable, k] })}
                           />
                           <SlotPicker
                             settings={data.settings}
                             selected={new Set(t.preferOff ?? [])}
                             tone="prefer"
-                            legend="できれば授業を入れたくないコマ（研修日など。条件の画面で重要度を決めます）"
+                            title="できれば空けたいコマ（△）"
+                            legend="研修日など、できれば授業を入れたくないコマです。条件の画面で重要度を決めます"
                             onToggle={(k) => {
                               const cur = t.preferOff ?? [];
                               set(t.id, { preferOff: cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k] });

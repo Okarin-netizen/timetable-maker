@@ -819,6 +819,17 @@ select.subject-select {
 .slot-picker table {
   border-collapse: collapse;
 }
+.slot-picker-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  font-size: 14px;
+  color: var(--board);
+}
+.slot-picker-title .swatch {
+  margin-right: 0;
+}
 .slot-picker th {
   font-size: 12px;
   color: var(--ink-2);
@@ -2230,6 +2241,41 @@ tr.paste-bad .paste-msg {
   background: none;
 }
 
+/* 狭い画面（タブレットの縦向きなど）で目次が上に回ったとき、
+   保存・開く・リンクを詰めて並べ、本文が下に押し出されないようにする */
+@media (max-width: 860px) {
+  .brand {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    padding: 4px 0 8px;
+  }
+  .brand p {
+    margin: 0;
+  }
+  .rail-foot {
+    align-items: center;
+    gap: 6px 12px;
+    padding: 8px 0 0;
+  }
+  .rail-btn,
+  .rail-select {
+    padding: 5px 10px;
+  }
+  .save-age,
+  .save-state {
+    margin: 0;
+  }
+  .save-age strong {
+    display: inline;
+    margin-left: 4px;
+  }
+  .about-link {
+    width: auto;
+    margin-top: 0;
+  }
+}
+
 /* 玉突きの候補 */
 .chains {
   background: var(--paper);
@@ -2481,6 +2527,26 @@ tr.paste-bad .paste-msg {
 .day-jump button {
   padding: 4px 8px;
   min-width: 32px;
+}
+/* 時間割の上の並び：15インチのノートPC（1366幅）でも1行に収める */
+.tt > .toolbar {
+  gap: 8px;
+}
+.tt > .toolbar .seg button {
+  padding: 5px 10px;
+}
+.tt > .toolbar .day-jump button {
+  min-width: 28px;
+  padding: 4px 5px;
+}
+.tt > .toolbar label.inline {
+  gap: 5px;
+  font-size: 13.5px;
+}
+.toolbar-end {
+  display: inline-flex;
+  gap: 8px;
+  white-space: nowrap;
 }
 input.search {
   width: 200px;
