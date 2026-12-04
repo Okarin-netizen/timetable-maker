@@ -384,7 +384,7 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
         <div className="seg">
           {(
             [
-              ['overview', '全体表（教員）'],
+              ['overview', '全体表'],
               ['classes', 'クラス一覧'],
               ['teacher', '教員別'],
               ['class', 'クラス別'],
@@ -447,12 +447,15 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
             A3の1枚に印刷
           </label>
         )}
-        <button type="button" onClick={() => downloadTimetableXlsx(data)} title="全体表・クラス一覧・教員別・クラス別の4枚のシートを書き出します">
-          Excelに書き出す
-        </button>
-        <button type="button" className="primary" onClick={() => window.print()}>
-          印刷
-        </button>
+        {/* 書き出しと印刷は離さず、上の並びの右端に置く */}
+        <span className="toolbar-end">
+          <button type="button" onClick={() => downloadTimetableXlsx(data)} title="全体表・クラス一覧・教員別・クラス別の4枚のシートを書き出します">
+            Excelに書き出す
+          </button>
+          <button type="button" className="primary" onClick={() => window.print()}>
+            印刷
+          </button>
+        </span>
       </div>
 
       {view === 'cards' && <CardSheet data={data} idx={idx} />}
