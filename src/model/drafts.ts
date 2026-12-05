@@ -20,15 +20,15 @@ export function currentDraft(data: SchoolData): Draft | undefined {
   return data.timetable ? (data.drafts ?? []).find((d) => sameTimetable(d.timetable, data.timetable)) : undefined;
 }
 
-function trim(drafts: Draft[]): Draft[] {
+/** 案の数を上限に収める。自動で残した案から古い順に消す。keepId の案（切り替え先など）は消さない。 */
+function trim(drafts: Draft[], keepId?: string): Draft[] {
   let out = drafts;
-  while (out.filter((d) => d.auto).length > MAX_AUTO) {
-    const i = out.findIndex((d) => d.auto);
-    out = out.filter((_, j) => j !== i);
-  }
+  const removable = (d: Draft) => d.id !== keepId;
+  const removeAt = (i: number) => (out = out.filter((_, j) => j !== i));
+  while (out.filter((d) => d.auto).length > MAX_AUTO && out.some((d) => d.auto && removable(d))) removeAt(out.findIndex((d) => d.auto && removable(d)));
   while (out.length > MAX_DRAFTS) {
-    const i = out.findIndex((d) => d.auto);
-    out = out.filter((_, j) => j !== (i >= 0 ? i : 0));
+    const i = out.findIndex((d) => d.auto && removable(d));
+    removeAt(i >= 0 ? i : out.findIndex(removable));
   }
   return out;
 }
@@ -44,7 +44,7 @@ export function nextDraftName(data: SchoolData): string {
 }
 
 /** 今の時間割を案として残す。同じ時間割の案があれば名前だけ変える。 */
-export function saveDraft(data: SchoolData, name: string, auto = false): SchoolData {
+export function saveDraft(data: SchoolData, name: string, auto = false, keepId?: string): SchoolData {
   const tt = data.timetable;
   if (!tt) return data;
   const drafts = data.drafts ?? [];
@@ -54,7 +54,7 @@ export function saveDraft(data: SchoolData, name: string, auto = false): SchoolD
     return { ...data, drafts: drafts.map((d) => (d === same ? { ...d, name, auto: false, timetable: tt } : d)) };
   }
   const draft: Draft = { id: newId('draft'), name, savedAt: new Date().toISOString(), auto: auto || undefined, timetable: tt };
-  return { ...data, drafts: trim([...drafts, draft]) };
+  return { ...data, drafts: trim([...drafts, draft], keepId) };
 }
 
 /** 作り直す前の時間割を自動で残す（すでに同じ案があれば何もしない）。 */
@@ -62,11 +62,11 @@ export function keepBeforeRegenerate(data: SchoolData): SchoolData {
   return saveDraft(data, `作り直す前（${shortDateTime()}）`, true);
 }
 
-/** 案に切り替える。今の時間割がどの案にもなければ、先に自動で残す。 */
+/** 案に切り替える。今の時間割がどの案にもなければ、先に自動で残す（そのとき切り替え先の案は消さない）。 */
 export function switchToDraft(data: SchoolData, id: string): SchoolData {
   const target = (data.drafts ?? []).find((d) => d.id === id);
   if (!target) return data;
-  const kept = saveDraft(data, `切り替える前（${shortDateTime()}）`, true);
+  const kept = saveDraft(data, `切り替える前（${shortDateTime()}）`, true, id);
   return { ...kept, timetable: target.timetable };
 }
 

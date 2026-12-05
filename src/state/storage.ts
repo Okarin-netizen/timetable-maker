@@ -3,6 +3,9 @@ import type { SchoolData } from '../model/types';
 import { emptyData } from '../model/defaults';
 import { clockTime, dateStamp } from '../model/dates';
 import { downloadBlob } from './download';
+import { normalize } from './normalize';
+
+export { normalize };
 
 const KEY = 'timetable-maker:data:v1';
 const KEY_FILE_SAVED = 'timetable-maker:fileSavedAt';
@@ -56,6 +59,27 @@ export function loadLocal(): SchoolData {
   return emptyData();
 }
 
+/** ブラウザ内に保存してあるデータを、読み込まずにそのままファイルへ書き出す（画面が動かなくなったときの退避用）。 */
+export function downloadRawLocal(): boolean {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return false;
+    downloadBlob(new Blob([raw], { type: 'application/json' }), `時間割_退避_${dateStamp()}.json`);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** ブラウザ内に保存してあるデータを消す（次に開いたときは空から始まる）。 */
+export function clearLocal() {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    // 消せなくても続ける
+  }
+}
+
 export function saveLocal(data: SchoolData) {
   try {
     localStorage.setItem(KEY, JSON.stringify(data));
@@ -63,27 +87,6 @@ export function saveLocal(data: SchoolData) {
   } catch {
     return false;
   }
-}
-
-/** 読み込んだファイルの形を確かめ、足りない項目を補う。 */
-export function normalize(raw: unknown): SchoolData {
-  const base = emptyData();
-  if (!raw || typeof raw !== 'object') throw new Error('時間割のデータではありません。');
-  const r = raw as Partial<SchoolData>;
-  if (r.version !== 1 || !r.settings) throw new Error('このアプリで保存したファイルではないか、形式が違います。');
-  return {
-    version: 1,
-    settings: { ...base.settings, ...r.settings },
-    subjects: r.subjects ?? [],
-    classes: r.classes ?? [],
-    teachers: (r.teachers ?? []).map((t) => ({ ...t, subjectIds: t.subjectIds ?? [], unavailable: t.unavailable ?? [] })),
-    lessons: (r.lessons ?? []).map((l) => ({ ...l, classIds: l.classIds ?? [], teacherIds: l.teacherIds ?? [], fixed: l.fixed ?? [] })),
-    meetings: (r.meetings ?? []).map((m) => ({ ...m, teacherIds: m.teacherIds ?? [], fixed: m.fixed ?? [] })),
-    rooms: r.rooms ?? [],
-    soft: { ...base.soft, ...(r.soft ?? {}) },
-    timetable: r.timetable,
-    drafts: Array.isArray(r.drafts) ? r.drafts.filter((x) => x && x.timetable) : [],
-  };
 }
 
 export function downloadJson(data: SchoolData) {

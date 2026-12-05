@@ -33,7 +33,10 @@ export interface Sheet {
   rowBreaks?: number[];
 }
 
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+/** XML に書けない制御文字（タブ・改行以外）。貼り付けた文字に混じると、Excel がファイルを開けなくなる。 */
+// eslint-disable-next-line no-control-regex
+const XML_INVALID = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g;
+const esc = (s: string) => s.replace(XML_INVALID, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const colName = (c: number) => {
   let s = '';
   let n = c + 1;
