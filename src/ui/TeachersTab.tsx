@@ -183,7 +183,7 @@ export function TeachersTab({ data, update }: TabProps) {
                       <span>
                         {t.unavailable.length ? `${t.unavailable.length}コマ不在` : '全日'}
                         {t.preferOff?.length ? `・△${t.preferOff.length}` : ''}
-                        {t.pack ? '・詰める' : ''}
+                        {t.pack && <small className="pack-mark">授業を詰める</small>}
                       </span>
                     </button>
                   </td>
