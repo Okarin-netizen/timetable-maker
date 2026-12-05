@@ -1,5 +1,6 @@
 import { Fragment, useMemo, useState } from 'react';
-import type { Lesson } from '../model/types';
+import type { Lesson, LessonPart } from '../model/types';
+import { PART_LABEL } from '../model/rules';
 import { newId } from '../model/defaults';
 import { MultiPick } from './MultiPick';
 import { TableScroll } from './TableScroll';
@@ -10,6 +11,8 @@ import { classHours, toCount, totalSlots } from './common';
 import { classesLabel, slotsLabel } from './labels';
 import { chipStyle, subjectHue } from './colors';
 import { Help } from './Help';
+import { BulkLessonsPanel } from './BulkLessonsPanel';
+import { copyLessonsFromClass } from '../model/bulkLessons';
 
 export function LessonsTab({ data, update }: TabProps) {
   // '' | 'c:<id>' | 't:<id>'。始めは最初のクラスを開いておく。
@@ -19,6 +22,8 @@ export function LessonsTab({ data, update }: TabProps) {
   });
   const [openId, setOpenId] = useState<string | null>(null);
   const [pasting, setPasting] = useState(false);
+  const [bulk, setBulk] = useState(false);
+  const [notice, setNotice] = useState('');
   const hours = classHours(data);
   const slots = totalSlots(data);
 
@@ -61,7 +66,8 @@ export function LessonsTab({ data, update }: TabProps) {
   }
   const filteredTeacher = filter.startsWith('t:') ? data.teachers.find((t) => t.id === filter.slice(2)) : undefined;
   // 選んだクラス（教員）の週の内訳。授業の回数だけ教科の色を並べる。
-  const strip = shown.flatMap((l) => Array.from({ length: l.perWeek }, () => l.subjectId));
+  // 隔週・前期後期の授業は、A週とB週（前期と後期）を組にして1コマに2色で出す。
+  const strip = weekStrip(shown);
   const stripTotal = filteredClass ? hours.get(filteredClass.id) ?? 0 : strip.length;
 
   return (
@@ -120,7 +126,12 @@ export function LessonsTab({ data, update }: TabProps) {
             <div className="week-strip" aria-label="週の内訳">
               <div className="ws-cells" style={{ gridTemplateColumns: `repeat(${Math.max(slots, strip.length)}, minmax(0, 1fr))` }}>
                 {Array.from({ length: Math.max(slots, strip.length) }, (_, i) => (
-                  <i key={i} className={i >= strip.length ? 'empty' : i >= slots ? 'over' : ''} style={i < strip.length ? chipStyle(subjectHue(data, strip[i])) : undefined} />
+                  <i
+                    key={i}
+                    className={[i >= strip.length ? 'empty' : i >= slots ? 'over' : '', strip[i]?.b !== undefined ? 'pair' : ''].filter(Boolean).join(' ')}
+                    style={i < strip.length ? { ...chipStyle(subjectHue(data, strip[i].a)), ...(strip[i].b !== undefined ? ({ '--h2': subjectHue(data, strip[i].b) ?? 0 } as React.CSSProperties) : {}) } : undefined}
+                    title={strip[i]?.label}
+                  />
                 ))}
               </div>
               <span className="ws-num">
@@ -138,6 +149,59 @@ export function LessonsTab({ data, update }: TabProps) {
             </button>
           </div>
         </header>
+        <div className="lessons-tools">
+          <button type="button" onClick={() => setBulk(!bulk)} aria-expanded={bulk} title="学年の標準時数をひな形に、学年の全クラス分の授業を一度に作ります">
+            学年でまとめて作る
+          </button>
+          {filteredClass && (
+            <select
+              value=""
+              aria-label="ほかのクラスから写す"
+              title={`ほかのクラスの授業を、${filteredClass.name}に写します`}
+              onChange={(e) => {
+                const from = data.classes.find((c) => c.id === e.target.value);
+                if (!from) return;
+                const r = copyLessonsFromClass(data, from.id, filteredClass.id);
+                if (r.lessons.length === 0) {
+                  setNotice(`${from.name}だけで行う授業がないので、写せるものがありません（合同の授業は写しません）。`);
+                  return;
+                }
+                if (!confirm(`${from.name}の授業${r.lessons.length}件を${filteredClass.name}に写します。担当の先生は${from.name}と同じになるので、違うところは写したあとで直してください。`)) return;
+                update((d) => ({ ...d, lessons: [...d.lessons, ...r.lessons] }));
+                setNotice(`${from.name}の授業${r.lessons.length}件を${filteredClass.name}に写しました。${r.skipped ? `合同の授業${r.skipped}件は写していません。` : ''}担当の先生を確かめてください。`);
+              }}
+            >
+              <option value="">ほかのクラスから写す…</option>
+              {data.classes
+                .filter((c) => c.id !== filteredClass.id)
+                .map((c) => {
+                  const n = data.lessons.filter((l) => l.classIds.length === 1 && l.classIds[0] === c.id).length;
+                  return (
+                    <option key={c.id} value={c.id} disabled={n === 0}>
+                      {c.name}（{n}件）
+                    </option>
+                  );
+                })}
+            </select>
+          )}
+          {notice && (
+            <span className="lessons-notice" role="status">
+              {notice}
+            </span>
+          )}
+        </div>
+        {bulk && (
+          <BulkLessonsPanel
+            data={data}
+            update={update}
+            onClose={() => setBulk(false)}
+            onDone={(text, classId) => {
+              setBulk(false);
+              setNotice(text);
+              if (classId) setFilter(`c:${classId}`);
+            }}
+          />
+        )}
         {pasting && <PastePanel kind="lessons" data={data} update={update} onClose={() => setPasting(false)} />}
         <p className="hint">
           合同体育や技術・家庭のように、1つの授業に複数のクラスと教員を入れられます。学年一斉の総合や学活は、学年のクラスと担任全員を選んでください。「固定・その他」で、コマの固定のほか、全体表にクラス名の代わりに出す記号（例：C001）も決められます。交流授業は、通常学級の授業に特別支援学級も加えると、同じ時間にそろいます。
@@ -221,7 +285,7 @@ export function LessonsTab({ data, update }: TabProps) {
                 </td>
                 <td>
                   <button type="button" className={`link ${openId === l.id ? 'active' : ''}`} onClick={() => setOpenId(openId === l.id ? null : l.id)}>
-                    {[l.fixed.length ? slotsLabel(data.settings, l.fixed) : '自動', l.code, l.allowSameDay ? '同日可' : ''].filter(Boolean).join('、')}
+                    {[l.part ? PART_LABEL[l.part].long : '', l.fixed.length ? slotsLabel(data.settings, l.fixed) : '自動', l.code, l.allowSameDay ? '同日可' : ''].filter(Boolean).join('、')}
                   </button>
                 </td>
                 <td>
@@ -242,7 +306,24 @@ export function LessonsTab({ data, update }: TabProps) {
                         <input type="checkbox" checked={!!l.allowSameDay} onChange={(e) => set(l.id, { allowSameDay: e.target.checked })} />
                         同じ日に2回以上入れてよい
                       </label>
+                      <label className="inline">
+                        行う週
+                        <select value={l.part ?? ''} onChange={(e) => set(l.id, { part: (e.target.value || undefined) as LessonPart | undefined })}>
+                          <option value="">毎週</option>
+                          <option value="weekA">隔週（A週）</option>
+                          <option value="weekB">隔週（B週）</option>
+                          <option value="term1">前期だけ</option>
+                          <option value="term2">後期だけ</option>
+                        </select>
+                      </label>
                     </div>
+                    {l.part && (
+                      <p className="hint part-hint">
+                        {l.part === 'weekA' || l.part === 'weekB'
+                          ? `A週の授業とB週の授業は、同じクラス・同じ先生でも同じコマに入れられます。たとえば 1-1 の音楽を「A週」、美術を「B週」にすると、1コマを隔週で交代します。時間割の表では「${(data.subjects.find((x) => x.id === l.subjectId)?.short ?? '')}${PART_LABEL[l.part].short}」のように出ます。`
+                          : `前期の授業と後期の授業は、同じクラス・同じ先生でも同じコマに入れられます。たとえば 3年の技術を「前期」、家庭を「後期」にすると、1コマを前期と後期で入れ替えます。時間割の表では「${(data.subjects.find((x) => x.id === l.subjectId)?.short ?? '')}${PART_LABEL[l.part].short}」のように出ます。`}
+                      </p>
+                    )}
                     <FixedEditor settings={data.settings} fixed={l.fixed} perWeek={l.perWeek} onChange={(f) => set(l.id, { fixed: f })} />
                   </td>
                 </tr>
@@ -256,4 +337,28 @@ export function LessonsTab({ data, update }: TabProps) {
       </section>
     </div>
   );
+}
+
+/** 週の内訳の1コマ。b があれば、A週とB週（前期と後期）で交代するコマ。 */
+interface StripCell {
+  a: string;
+  b?: string;
+  label: string;
+}
+
+/** 授業の一覧から、週の内訳（1コマずつ）を作る。隔週・前期後期は相手と組にして1コマにする。 */
+function weekStrip(lessons: Lesson[]): StripCell[] {
+  const out: StripCell[] = [];
+  const expand = (part: LessonPart) => lessons.filter((l) => l.part === part).flatMap((l) => Array.from({ length: l.perWeek }, () => l.subjectId));
+  for (const l of lessons) if (!l.part) for (let k = 0; k < l.perWeek; k++) out.push({ a: l.subjectId, label: '' });
+  const pairUp = (x: LessonPart, y: LessonPart) => {
+    const xs = expand(x);
+    const ys = expand(y);
+    for (let k = 0; k < Math.max(xs.length, ys.length); k++) {
+      out.push({ a: xs[k] ?? ys[k], b: xs[k] !== undefined && ys[k] !== undefined ? ys[k] : undefined, label: `${PART_LABEL[x].long}と${PART_LABEL[y].long}で交代` });
+    }
+  };
+  pairUp('weekA', 'weekB');
+  pairUp('term1', 'term2');
+  return out;
 }

@@ -19,6 +19,7 @@ import { TimetableTab } from './ui/TimetableTab';
 import { AboutPage } from './ui/AboutPage';
 import { GuidePage } from './ui/GuidePage';
 import { VERSION } from './about';
+import './ui/extra.css';
 import type { Update } from './ui/common';
 
 type Tab = 'about' | 'guide' | 'settings' | 'teachers' | 'classes' | 'lessons' | 'meetings' | 'conditions' | 'generate' | 'timetable' | 'changes';

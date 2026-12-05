@@ -3,6 +3,7 @@ import type { SchoolData, SlotPos } from '../model/types';
 import type { TargetState } from '../model/edit';
 import type { CellEntry } from './cells';
 import { chipStyle, subjectHue } from './colors';
+import { overloaded } from '../model/rules';
 
 const TARGET_TITLE: Record<TargetState, string> = {
   ok: 'ここへ動かせます',
@@ -40,7 +41,8 @@ function Label({ text, subject }: { text: string; subject: boolean }) {
 
 export function Cell({ entries, data, off, dayStart, cap = 1, pos, target, selected, focus, diff, onPick, onDragFrom, onDropTo, onHover }: CellProps) {
   const filled = !!entries && entries.length > 0;
-  const clash = filled && entries.length > cap;
+  // A週とB週（前期と後期）の授業は、同じコマに2つ入っていても重なりではない
+  const clash = filled && overloaded(entries.map((x) => x.mask), cap);
   /** 2つ以上を並べて出す（重なり、または使える数が2以上の特別教室）。 */
   const multi = filled && entries.length > 1;
   const e = filled ? entries[0] : undefined;

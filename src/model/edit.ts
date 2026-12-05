@@ -1,7 +1,7 @@
 // 時間割の手直し（コマを動かす・入れ替える・固定する）。画面から使う、副作用のない関数。
 import type { SchoolData, SlotPos, Timetable } from './types';
 import { parseSlotKey, slotKey } from './types';
-import { doublesOf, sameDayAllowedMap, sameDayOk } from './rules';
+import { ALL_PARTS, doublesOf, overloaded, partMask, sameDayAllowedMap, sameDayOkByPart } from './rules';
 import { findConflicts } from '../solver/conflicts';
 
 type Placements = Record<string, SlotPos[]>;
@@ -169,6 +169,11 @@ export function conflictDelta(data: SchoolData, index: OccIndex, before: Placeme
   const capOf = new Map(data.rooms.map((r) => [r.id, r.capacity]));
   const off = new Map(data.teachers.map((t) => [t.id, new Set(t.unavailable)]));
   const allowed = sameDayAllowedMap(data);
+  // 隔週・前期後期の区分（A週とB週は同じコマに入っても重ならない）
+  const maskOf = (id: string) => {
+    const l = data.lessons.find((x) => x.id === id);
+    return l ? partMask(l.part) : ALL_PARTS;
+  };
   const subjects = new Set(data.subjects.map((x) => x.id));
   const hasDoubles = (id: string) => doublesOfId(data, id) > 0;
   /** 授業・会議 id が、索引のキー（種類 t/c/r と id）の教員・クラス・特別教室を使うか。 */
@@ -185,10 +190,10 @@ export function conflictDelta(data: SchoolData, index: OccIndex, before: Placeme
       const here = (index.get(key) ?? []).filter((x) => !moved.includes(x));
       for (const id of moved) if (has(pl[id], pos) && uses(id, kind, rid)) here.push(id);
       if (kind === 'r') {
-        if (here.length > (capOf.get(rid) ?? Infinity)) n++;
+        if (overloaded(here.map(maskOf), capOf.get(rid) ?? Infinity)) n++;
         continue;
       }
-      if (here.length > 1) n++;
+      if (overloaded(here.map(maskOf))) n++;
       if (kind === 't' && off.get(rid)?.has(slot)) n += here.filter((x) => moved.includes(x)).length;
     }
     // 同じ日に2回（findConflicts と同じく、授業はクラス×教科ごと、会議はそれ自身ごとに数える）
@@ -196,14 +201,14 @@ export function conflictDelta(data: SchoolData, index: OccIndex, before: Placeme
       const [id, dayStr] = dk.split('|');
       const day = Number(dayStr);
       if (allowed.get(id)) continue;
-      const entriesOf = (ids: string[]) => ids.flatMap((x) => (pl[x] ?? []).filter((p) => p.day === day).map((p) => ({ id: x, period: p.period })));
+      const entriesOf = (ids: string[]) => ids.flatMap((x) => (pl[x] ?? []).filter((p) => p.day === day).map((p) => ({ id: x, period: p.period, mask: maskOf(x) })));
       const l = data.lessons.find((x) => x.id === id);
       if (l && subjects.has(l.subjectId) && l.classIds.length > 0) {
         for (const c of l.classIds) {
           const group = data.lessons.filter((o) => o.subjectId === l.subjectId && o.classIds.includes(c) && !allowed.get(o.id)).map((o) => o.id);
-          if (!sameDayOk(entriesOf(group), hasDoubles)) n++;
+          if (!sameDayOkByPart(entriesOf(group), hasDoubles)) n++;
         }
-      } else if (!sameDayOk(entriesOf([id]), hasDoubles)) n++;
+      } else if (!sameDayOkByPart(entriesOf([id]), hasDoubles)) n++;
     }
     return n;
   };

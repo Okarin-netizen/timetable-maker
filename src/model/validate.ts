@@ -1,6 +1,7 @@
 // 自動作成の前に入力を点検し、組めない原因になりそうな矛盾を先に知らせる。
 import type { SchoolData } from './types';
 import { parseSlotKey, slotKey } from './types';
+import { overloaded, partMask, slotLoad } from './rules';
 
 export interface Issue {
   level: 'error' | 'warning';
@@ -21,18 +22,19 @@ export function validate(data: SchoolData): Issue[] {
   if (totalSlots === 0) err('基本設定で、1日の時限数が設定されていません。');
 
   // クラスの週時数
-  const classHours = new Map<string, number>();
-  for (const l of data.lessons) for (const c of l.classIds) classHours.set(c, (classHours.get(c) ?? 0) + l.perWeek);
+  // 隔週・前期後期の授業は、A週とB週（前期と後期）を同じコマに組み合わせたときのコマ数で数える
+  const classItems = new Map<string, typeof data.lessons>();
+  for (const l of data.lessons) for (const c of l.classIds) classItems.set(c, [...(classItems.get(c) ?? []), l]);
   for (const c of data.classes) {
-    const h = classHours.get(c.id) ?? 0;
+    const h = slotLoad(classItems.get(c.id) ?? []);
     if (h > totalSlots) err(`${c.name}：授業が週${h}コマあり、時間割の${totalSlots}コマを超えています。`);
     else if (h < totalSlots) warn(`${c.name}：授業が週${h}コマで、${totalSlots - h}コマ空きます。`);
   }
 
   // 教員の担当コマ数と勤務時間
-  const load = new Map<string, number>();
-  for (const l of data.lessons) for (const t of l.teacherIds) load.set(t, (load.get(t) ?? 0) + l.perWeek);
-  for (const m of data.meetings) for (const t of m.teacherIds) load.set(t, (load.get(t) ?? 0) + m.perWeek);
+  const loadItems = new Map<string, { perWeek: number; part?: (typeof data.lessons)[number]['part'] }[]>();
+  for (const l of data.lessons) for (const t of l.teacherIds) loadItems.set(t, [...(loadItems.get(t) ?? []), l]);
+  for (const m of data.meetings) for (const t of m.teacherIds) loadItems.set(t, [...(loadItems.get(t) ?? []), m]);
   const inWeek = (k: string) => {
     const p = parseSlotKey(k);
     return p.day >= 0 && p.day < settings.days.length && p.period >= 0 && p.period < (settings.periodsPerDay[p.day] ?? 0);
@@ -40,7 +42,7 @@ export function validate(data: SchoolData): Issue[] {
   for (const t of data.teachers) {
     // 時限を減らした後などに残っている、週の外の勤務時間外は数えない
     const avail = totalSlots - new Set(t.unavailable.filter(inWeek)).size;
-    const n = load.get(t.id) ?? 0;
+    const n = slotLoad(loadItems.get(t.id) ?? []);
     if (n > avail) err(`${t.name}：担当が週${n}コマあり、勤務できる${avail}コマを超えています。`);
   }
 
@@ -68,10 +70,8 @@ export function validate(data: SchoolData): Issue[] {
   }
 
   // 特別教室の使用数
-  const roomUse = new Map<string, number>();
-  for (const l of data.lessons) if (l.roomId) roomUse.set(l.roomId, (roomUse.get(l.roomId) ?? 0) + l.perWeek);
   for (const r of data.rooms) {
-    const used = roomUse.get(r.id) ?? 0;
+    const used = slotLoad(data.lessons.filter((l) => l.roomId === r.id));
     if (r.capacity <= 0 && used > 0) err(`${r.name}：同じ時限に使える数が0なので、この教室を使う授業を置けません。`);
     else if (used > r.capacity * totalSlots) err(`${r.name}：使う授業が週${used}コマあり、${r.capacity}つずつでは週${r.capacity * totalSlots}コマまでしか入りません。`);
   }
@@ -101,22 +101,25 @@ export function validate(data: SchoolData): Issue[] {
   }
 
   // 固定コマ同士の重なり（同じ名前の教員やクラスがいても取り違えないよう、id で数える）
-  const fixedAt = new Map<string, { who: string; when: string; labels: string[] }>();
-  const addFixed = (id: string, who: string, f: { day: number; period: number }, label: string) => {
+  const fixedAt = new Map<string, { who: string; when: string; labels: string[]; masks: number[] }>();
+  const addFixed = (id: string, who: string, f: { day: number; period: number }, label: string, mask: number) => {
     const key = `${id}|${slotKey(f)}`;
     let v = fixedAt.get(key);
-    if (!v) fixedAt.set(key, (v = { who, when: `${settings.days[f.day]}${f.period + 1}`, labels: [] }));
+    if (!v) fixedAt.set(key, (v = { who, when: `${settings.days[f.day]}${f.period + 1}`, labels: [], masks: [] }));
     v.labels.push(label);
+    v.masks.push(mask);
   };
   for (const l of data.lessons) {
     const label = describe(l.subjectId, l.classIds);
+    const mask = partMask(l.part);
     for (const f of l.fixed) {
-      l.teacherIds.forEach((t) => addFixed(t, teacherName.get(t) ?? '?', f, label));
-      l.classIds.forEach((c) => addFixed(c, className.get(c) ?? '?', f, label));
+      l.teacherIds.forEach((t) => addFixed(t, teacherName.get(t) ?? '?', f, label, mask));
+      l.classIds.forEach((c) => addFixed(c, className.get(c) ?? '?', f, label, mask));
     }
   }
-  for (const m of data.meetings) for (const f of m.fixed) m.teacherIds.forEach((t) => addFixed(t, teacherName.get(t) ?? '?', f, `会議「${m.name}」`));
-  for (const { who, when, labels } of fixedAt.values()) if (labels.length > 1) err(`${who}の${when}に、固定したコマが重なっています（${labels.join('、')}）。`);
+  for (const m of data.meetings) for (const f of m.fixed) m.teacherIds.forEach((t) => addFixed(t, teacherName.get(t) ?? '?', f, `会議「${m.name}」`, partMask()));
+  // A週とB週（前期と後期）の授業は、同じコマに固定しても重ならない
+  for (const { who, when, labels, masks } of fixedAt.values()) if (overloaded(masks)) err(`${who}の${when}に、固定したコマが重なっています（${labels.join('、')}）。`);
 
   return issues;
 }

@@ -1,8 +1,11 @@
 // 読み込んだデータ（ファイル・ブラウザ内の保存）の形を確かめ、足りない項目を補う。
 // 手で書き換えたファイルや壊れたファイルを開いても、画面が動かなくならないよう、
 // 形の合わない項目は外すか既定の値に置き換える（正しく保存したデータは、そのまま通る）。
-import type { ClassGroup, Draft, Lesson, Meeting, Room, SchoolData, SlotPos, SoftRules, Subject, Teacher, Timetable } from '../model/types';
+import type { ClassGroup, Draft, Lesson, LessonPart, Meeting, Room, SchoolData, SlotPos, SoftRules, Subject, Teacher, Timetable } from '../model/types';
 import { emptyData } from '../model/defaults';
+
+/** 隔週・前期後期の区分として使える値。 */
+const PARTS: LessonPart[] = ['weekA', 'weekB', 'term1', 'term2'];
 
 /** 1日の時限数の上限（基本設定の画面と同じ）。 */
 const MAX_PERIODS = 12;
@@ -62,11 +65,11 @@ export function normalize(raw: unknown): SchoolData {
       // 曜日と同じ数だけそろえる
       periodsPerDay: days.map((_, i) => count(periods[i], base.settings.periodsPerDay[i] ?? 6, MAX_PERIODS)),
     },
-    subjects: withId(raw.subjects).map((s) => ({ ...s, name: str(s.name), short: str(s.short), avoidPeriods: s.avoidPeriods === undefined ? undefined : list(s.avoidPeriods).filter(Number.isInteger) }) as Subject),
+    subjects: withId(raw.subjects).map((s) => ({ ...s, name: str(s.name), short: str(s.short), avoidPeriods: s.avoidPeriods === undefined ? undefined : list(s.avoidPeriods).filter(Number.isInteger), avoidDays: s.avoidDays === undefined ? undefined : list(s.avoidDays).filter(Number.isInteger) }) as Subject),
     classes: withId(raw.classes).map((c) => ({ ...c, name: str(c.name), grade: count(c.grade, 1), kind: c.kind === 'special' ? 'special' : 'regular' }) as ClassGroup),
-    teachers: withId(raw.teachers).map((t) => ({ ...t, name: str(t.name), group: str(t.group), subjectIds: strs(t.subjectIds), unavailable: strs(t.unavailable), preferOff: optionalStrs(t.preferOff) }) as Teacher),
+    teachers: withId(raw.teachers).map((t) => ({ ...t, name: str(t.name), group: str(t.group), subjectIds: strs(t.subjectIds), unavailable: strs(t.unavailable), preferOff: optionalStrs(t.preferOff), pack: t.pack === true || undefined }) as Teacher),
     lessons: withId(raw.lessons).map(
-      (l) => ({ ...l, subjectId: str(l.subjectId), classIds: strs(l.classIds), teacherIds: strs(l.teacherIds), perWeek: count(l.perWeek, 0), fixed: slots(l.fixed), doubles: l.doubles === undefined ? undefined : count(l.doubles, 0) }) as Lesson,
+      (l) => ({ ...l, subjectId: str(l.subjectId), classIds: strs(l.classIds), teacherIds: strs(l.teacherIds), perWeek: count(l.perWeek, 0), fixed: slots(l.fixed), doubles: l.doubles === undefined ? undefined : count(l.doubles, 0), part: PARTS.includes(l.part as LessonPart) ? (l.part as LessonPart) : undefined }) as Lesson,
     ),
     meetings: withId(raw.meetings).map((m) => ({ ...m, name: str(m.name), short: str(m.short), teacherIds: strs(m.teacherIds), perWeek: count(m.perWeek, 0), fixed: slots(m.fixed) }) as Meeting),
     rooms: withId(raw.rooms).map((r) => ({ ...r, name: str(r.name), capacity: count(r.capacity, 1) }) as Room),

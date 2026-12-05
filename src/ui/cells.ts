@@ -2,6 +2,7 @@
 import type { SchoolData, SlotPos } from '../model/types';
 import { slotKey } from '../model/types';
 import { classesLabel } from './labels';
+import { ALL_PARTS, PART_LABEL, partMask } from '../model/rules';
 
 /** 表の1コマに入る授業・会議。上段と下段の2段で表示する。 */
 export interface CellEntry {
@@ -17,6 +18,8 @@ export interface CellEntry {
   meeting?: boolean;
   /** 動かせないコマ（授業・会議の画面で固定したか、時間割の画面で固定した）。 */
   locked?: boolean;
+  /** 隔週・前期後期の区分（rules.ts の partMask）。毎週なら ALL_PARTS。 */
+  mask: number;
 }
 
 export interface CellIndex {
@@ -55,20 +58,22 @@ export function buildCellIndex(data: SchoolData): CellIndex {
   const subjects = new Map(data.subjects.map((s) => [s.id, s]));
 
   for (const l of data.lessons) {
-    const short = subjects.get(l.subjectId)?.short ?? '?';
+    // 隔週・前期後期の授業は、教科の略称の後ろに区分を付ける（例：音A、技前）
+    const short = (subjects.get(l.subjectId)?.short ?? '?') + (l.part ? PART_LABEL[l.part].short : '');
+    const mask = partMask(l.part);
     const cls = l.code || classesLabel(l.classIds, data);
     const who = teachersText(data, l.teacherIds);
     for (const p of placements[l.id] ?? []) {
       const locked = isLocked(l.id, l.fixed, p);
-      for (const t of l.teacherIds) push(byTeacher, cellKey(t, p), { id: l.id, pos: p, locked, top: cls, bottom: short, subjectId: l.subjectId, subjectAt: 'bottom' });
-      for (const c of l.classIds) push(byClass, cellKey(c, p), { id: l.id, pos: p, locked, top: short, bottom: who, subjectId: l.subjectId, subjectAt: 'top' });
-      if (l.roomId) push(byRoom, cellKey(l.roomId, p), { id: l.id, pos: p, locked, top: cls, bottom: short, subjectId: l.subjectId, subjectAt: 'bottom' });
+      for (const t of l.teacherIds) push(byTeacher, cellKey(t, p), { id: l.id, pos: p, locked, mask, top: cls, bottom: short, subjectId: l.subjectId, subjectAt: 'bottom' });
+      for (const c of l.classIds) push(byClass, cellKey(c, p), { id: l.id, pos: p, locked, mask, top: short, bottom: who, subjectId: l.subjectId, subjectAt: 'top' });
+      if (l.roomId) push(byRoom, cellKey(l.roomId, p), { id: l.id, pos: p, locked, mask, top: cls, bottom: short, subjectId: l.subjectId, subjectAt: 'bottom' });
     }
   }
   for (const m of data.meetings) {
     for (const p of placements[m.id] ?? []) {
       const locked = isLocked(m.id, m.fixed, p);
-      for (const t of m.teacherIds) push(byTeacher, cellKey(t, p), { id: m.id, pos: p, locked, top: '', bottom: m.short || m.name, meeting: true });
+      for (const t of m.teacherIds) push(byTeacher, cellKey(t, p), { id: m.id, pos: p, locked, mask: ALL_PARTS, top: '', bottom: m.short || m.name, meeting: true });
     }
   }
   return { byTeacher, byClass, byRoom };

@@ -3,15 +3,17 @@
 import type { SchoolData, SlotPos, SoftRules } from '../model/types';
 import { IMPORTANCE_WEIGHT } from '../model/types';
 
-export type SoftKind = 'maxPerDay' | 'maxConsecutive' | 'spread' | 'prefer' | 'teacherOff' | 'avoidPeriod';
+export type SoftKind = 'maxPerDay' | 'maxConsecutive' | 'spread' | 'prefer' | 'teacherOff' | 'avoidPeriod' | 'avoidDay' | 'pack';
 
 export interface SoftViolation {
   kind: SoftKind;
-  /** 教員（maxPerDay, maxConsecutive, teacherOff）または授業（spread, prefer, avoidPeriod）の id。 */
+  /** 教員（maxPerDay, maxConsecutive, teacherOff, pack）または授業（spread, prefer, avoidPeriod, avoidDay）の id。 */
   resourceId: string;
   day: number;
-  /** 超えた数、続いた曜日の組の数、希望に合わないコマの数。 */
+  /** 超えた数、続いた曜日の組の数、希望に合わないコマの数。pack は空きコマの数（1コマだけの日は1）。 */
   amount: number;
+  /** pack のとき：その日の授業が1コマだけか。 */
+  single?: boolean;
   /** amount × 重要度の重み。 */
   penalty: number;
 }
@@ -26,6 +28,8 @@ export interface SoftWeights {
   amPeriods: number;
   teacherOff: number;
   avoidPeriod: number;
+  avoidDay: number;
+  pack: number;
 }
 
 export function softWeights(soft: SoftRules): SoftWeights {
@@ -39,7 +43,28 @@ export function softWeights(soft: SoftRules): SoftWeights {
     amPeriods: soft.prefer.amPeriods,
     teacherOff: soft.teacherOff.on ? IMPORTANCE_WEIGHT[soft.teacherOff.importance] : 0,
     avoidPeriod: soft.avoidPeriod.on ? IMPORTANCE_WEIGHT[soft.avoidPeriod.importance] : 0,
+    avoidDay: soft.avoidDay?.on ? IMPORTANCE_WEIGHT[soft.avoidDay.importance] : 0,
+    pack: soft.pack?.on ? IMPORTANCE_WEIGHT[soft.pack.importance] : 0,
   };
+}
+
+/**
+ * 「授業を詰める」教員の1日の並びから、詰め切れていない量を数える。
+ * 最初の授業から最後の授業までの間の空きコマの数。授業が1コマだけの日は、その日に来ること自体を1と数える。
+ */
+export function packAmount(busy: ArrayLike<number>): { gaps: number; single: boolean } {
+  let n = 0;
+  let first = -1;
+  let last = -1;
+  for (let p = 0; p < busy.length; p++) {
+    if (busy[p] > 0) {
+      n++;
+      if (first < 0) first = p;
+      last = p;
+    }
+  }
+  if (n === 0) return { gaps: 0, single: false };
+  return { gaps: last - first + 1 - n, single: n === 1 };
 }
 
 /** 分散の条件をかける授業か（週の回数が2〜3回の授業）。 */
@@ -70,7 +95,8 @@ export function findSoftViolations(data: SchoolData, placements: Record<string, 
   const ppd = data.settings.periodsPerDay;
 
   // 教員の1日の並び（授業だけを数える。会議は入れない）
-  if (w.perDay || w.consec) {
+  const packOf = new Set(data.teachers.filter((t) => t.pack).map((t) => t.id));
+  if (w.perDay || w.consec || (w.pack && packOf.size)) {
     const busy = new Map<string, number[][]>();
     for (const l of data.lessons) for (const p of placements[l.id] ?? []) for (const t of l.teacherIds) {
       let b = busy.get(t);
@@ -81,6 +107,11 @@ export function findSoftViolations(data: SchoolData, placements: Record<string, 
       const { over, consecOver } = teacherDayAmounts(row, w);
       if (w.perDay && over) list.push({ kind: 'maxPerDay', resourceId: t, day: d, amount: over, penalty: over * w.perDay });
       if (w.consec && consecOver) list.push({ kind: 'maxConsecutive', resourceId: t, day: d, amount: consecOver, penalty: consecOver * w.consec });
+      if (w.pack && packOf.has(t)) {
+        const { gaps, single } = packAmount(row);
+        const amount = gaps + (single ? 1 : 0);
+        if (amount) list.push({ kind: 'pack', resourceId: t, day: d, amount, single, penalty: amount * w.pack });
+      }
     });
   }
 
@@ -120,6 +151,17 @@ export function findSoftViolations(data: SchoolData, placements: Record<string, 
       const byDay = new Map<number, number>();
       for (const p of placements[l.id] ?? []) if (av.has(p.period)) byDay.set(p.day, (byDay.get(p.day) ?? 0) + 1);
       for (const [d, n] of byDay) list.push({ kind: 'avoidPeriod', resourceId: l.id, day: d, amount: n, penalty: n * w.avoidPeriod });
+    }
+  }
+  // 教科の「入れない曜日」に入った授業
+  if (w.avoidDay) {
+    const avoidOf = new Map(data.subjects.filter((x) => x.avoidDays?.length).map((x) => [x.id, new Set(x.avoidDays)]));
+    if (avoidOf.size) for (const l of data.lessons) {
+      const av = avoidOf.get(l.subjectId);
+      if (!av) continue;
+      const byDay = new Map<number, number>();
+      for (const p of placements[l.id] ?? []) if (av.has(p.day)) byDay.set(p.day, (byDay.get(p.day) ?? 0) + 1);
+      for (const [d, n] of byDay) list.push({ kind: 'avoidDay', resourceId: l.id, day: d, amount: n, penalty: n * w.avoidDay });
     }
   }
   const total = list.reduce((a, v) => a + v.penalty, 0);

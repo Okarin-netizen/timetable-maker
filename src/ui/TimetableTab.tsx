@@ -17,6 +17,11 @@ import { buildCellIndex, cellKey, lessonCount, sortClasses, weekSlots } from './
 import { CardSheet } from './CardSheet';
 import { Cell } from './TimetableCell';
 import { FreeTeachers } from './FreeTeachers';
+import { SideWeek } from './SideWeek';
+import { TeacherStats } from './TeacherStats';
+
+/** 教員別で「全員の一覧（先生ごとのようす）」を選んだときの値。 */
+const ALL_TEACHERS = '__all';
 
 type View = 'overview' | 'classes' | 'teacher' | 'class' | 'room' | 'cards';
 type RowKind = 'teacher' | 'class' | 'room';
@@ -28,6 +33,11 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
   const [dense, setDense] = useState(false);
   const [fitOne, setFitOne] = useState(true);
   const [teacherId, setTeacherId] = useState(data.teachers[0]?.id ?? '');
+  const allTeachers = teacherId === ALL_TEACHERS;
+  /** 教員別の印刷に、本人の確認欄を付ける。 */
+  const [confirmBox, setConfirmBox] = useState(false);
+  /** 教員別を、全員分まとめて印刷する（1人1枚）。 */
+  const [printAll, setPrintAll] = useState(false);
   const [classId, setClassId] = useState(data.classes[0]?.id ?? '');
   /** 特別教室の表で見る教室。'' は全教室の一覧。 */
   const [roomId, setRoomId] = useState('');
@@ -236,6 +246,15 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
       setNotice(null);
     } else setSel(null);
   };
+  /** 比べている案と中身が違うコマなら、その案での中身。 */
+  const diffAt = (kind: RowKind, rowId: string, pos: SlotPos): { name: string; was: string } | undefined => {
+    if (!cmpIdx || !compareDraft) return undefined;
+    const cellsOf = (ix: typeof idx) => (kind === 'teacher' ? ix.byTeacher : kind === 'class' ? ix.byClass : ix.byRoom).get(cellKey(rowId, pos)) ?? [];
+    const now = cellsOf(idx);
+    const was = cellsOf(cmpIdx);
+    const ids = (l: CellEntry[]) => l.map((x) => x.id).sort().join(',');
+    return ids(now) !== ids(was) ? { name: compareDraft.name, was: was.map((x) => `${x.top} ${x.bottom}`.trim()).join(' / ') } : undefined;
+  };
   const cellProps = (kind: RowKind, rowId: string, pos: SlotPos) => {
     const k = slotKey(pos);
     const rel = isRelevant(kind, rowId);
@@ -246,14 +265,7 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
       (focus.teacherId
         ? kind === 'teacher' && rowId === focus.teacherId && !!idx.byTeacher.get(cellKey(rowId, pos))?.some((e) => !e.meeting)
         : !!(kind === 'teacher' ? idx.byTeacher : kind === 'class' ? idx.byClass : idx.byRoom).get(cellKey(rowId, pos))?.some((e) => e.id === focus.lessonId));
-    let diff: { name: string; was: string } | undefined;
-    if (cmpIdx && compareDraft) {
-      const cellsOf = (ix: typeof idx) => (kind === 'teacher' ? ix.byTeacher : kind === 'class' ? ix.byClass : ix.byRoom).get(cellKey(rowId, pos)) ?? [];
-      const now = cellsOf(idx);
-      const was = cellsOf(cmpIdx);
-      const ids = (l: CellEntry[]) => l.map((x) => x.id).sort().join(',');
-      if (ids(now) !== ids(was)) diff = { name: compareDraft.name, was: was.map((x) => `${x.top} ${x.bottom}`.trim()).join(' / ') };
-    }
+    const diff = diffAt(kind, rowId, pos);
     return {
       pos,
       selected,
@@ -312,7 +324,8 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
           ))}
         </div>
         {view === 'teacher' && (
-          <select value={teacherId} onChange={(e) => setTeacherId(e.target.value)}>
+          <select className="teacher-pick" value={teacherId} onChange={(e) => setTeacherId(e.target.value)} aria-label="教員">
+            <option value={ALL_TEACHERS}>全員の一覧</option>
             {data.teachers.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.name}
@@ -348,6 +361,18 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
             ))}
           </span>
         )}
+        {view === 'teacher' && !allTeachers && (
+          <>
+            <label className="inline" title="印刷した時間割の下に、本人の確認の印と、直してほしいところを書く欄を付けます">
+              <input type="checkbox" checked={confirmBox} onChange={(e) => setConfirmBox(e.target.checked)} />
+              確認欄を付ける
+            </label>
+            <label className="inline" title="「印刷」で、全員の時間割を1人1枚ずつ印刷します">
+              <input type="checkbox" checked={printAll} onChange={(e) => setPrintAll(e.target.checked)} />
+              全員分を印刷
+            </label>
+          </>
+        )}
         <span className="spacer" />
         {(view === 'overview' || view === 'classes') && (
           <label className="inline">
@@ -374,17 +399,17 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
 
       {view === 'cards' && <CardSheet data={data} idx={idx} />}
       {/* 教員別・クラス別は1人・1クラスの表なので、全体表用のA3横ではなくA4横に大きく印刷する */}
-      {(view === 'teacher' || view === 'class' || roomSingle) && <style>{'@page { size: A4 landscape; margin: 12mm; }'}</style>}
+      {((view === 'teacher' && !allTeachers) || view === 'class' || roomSingle) && <style>{'@page { size: A4 landscape; margin: 12mm; }'}</style>}
       {view !== 'cards' && (
-      <div className={`tt-layout ${view === 'teacher' || view === 'class' || roomSingle ? 'single-view' : ''}`}>
-        <div className="tt-main">
+      <div className={`tt-layout ${(view === 'teacher' && !allTeachers) || view === 'class' || roomSingle ? 'single-view' : ''}`}>
+        <div className={`tt-main ${view === 'teacher' && !allTeachers && printAll ? 'print-all' : ''} ${view === 'teacher' && confirmBox ? 'confirm-mode' : ''}`}>
           <div className="doc-head">
             <div className="print-title">
               <strong>{s.schoolName || '時間割'}</strong>
               <span>
                 {view === 'overview' && '全体表'}
                 {view === 'classes' && 'クラス一覧'}
-                {view === 'teacher' && `${data.teachers.find((t) => t.id === teacherId)?.name ?? ''} 先生`}
+                {view === 'teacher' && (allTeachers ? '先生ごとのようす' : `${data.teachers.find((t) => t.id === teacherId)?.name ?? ''} 先生`)}
                 {view === 'class' && `${data.classes.find((c) => c.id === classId)?.name ?? ''}`}
                 {view === 'room' && (roomSingle ? `${data.rooms.find((r) => r.id === roomId)?.name ?? ''} 使用表` : '特別教室の使用表')}
               </span>
@@ -528,7 +553,8 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
             </div>
           )}
 
-          {(view === 'teacher' || view === 'class' || roomSingle) && (
+          {view === 'teacher' && allTeachers && <TeacherStats data={data} onOpen={(id) => setTeacherId(id)} />}
+          {((view === 'teacher' && !allTeachers) || view === 'class' || roomSingle) && (
             <table className="tt-table single" style={{ '--rows': maxP } as React.CSSProperties}>
               <thead>
                 <tr>
@@ -559,6 +585,48 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
                 ))}
               </tbody>
             </table>
+          )}
+          {view === 'teacher' && !allTeachers && confirmBox && <ConfirmBox draftName={compareDraft?.name} />}
+          {view === 'teacher' && !allTeachers && printAll && (
+            <div className="print-sheets" aria-hidden>
+              {data.teachers.map((t) => (
+                <section key={t.id} className="print-sheet">
+                  <div className="doc-head">
+                    <div className="print-title">
+                      <strong>{s.schoolName || '時間割'}</strong>
+                      <span>{t.name} 先生</span>
+                      <span className="sub">
+                        作成 {created.getFullYear()}年{created.getMonth() + 1}月{created.getDate()}日
+                      </span>
+                    </div>
+                  </div>
+                  <table className="tt-table single" style={{ '--rows': maxP } as React.CSSProperties}>
+                    <thead>
+                      <tr>
+                        <th></th>
+                        {s.days.map((d, i) => (
+                          <th key={i}>{d}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {Array.from({ length: maxP }, (_, p) => (
+                        <tr key={p}>
+                          <th>{p + 1}</th>
+                          {s.days.map((_, d) => {
+                            if (p >= s.periodsPerDay[d]) return <td key={d} className="tt-cell none" />;
+                            const k = `${d}-${p}`;
+                            const pos = { day: d, period: p };
+                            return <Cell key={d} entries={idx.byTeacher.get(`${t.id}|${k}`)} data={data} off={offSet.get(t.id)?.has(k)} pos={pos} diff={diffAt('teacher', t.id, pos)} onPick={() => {}} onDragFrom={() => {}} onDropTo={() => {}} />;
+                          })}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {confirmBox && <ConfirmBox draftName={compareDraft?.name} />}
+                </section>
+              ))}
+            </div>
           )}
           <p className="hint no-print">斜線のコマは勤務時間外です。赤い太枠のコマは、同じ時限に2つ以上入っているところです。教科の札が塗りつぶしになっているコマ（会議は右上に朱の三角）は固定しています。紺の点線の枠は、守れなかった条件の一覧から選んだところです。</p>
         </div>
@@ -662,6 +730,17 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
               案として残す
             </button>
           </div>
+          {sel && selBlock.length > 0 && (
+            <SideWeek
+              data={data}
+              idx={idx}
+              id={sel.id}
+              block={selBlock}
+              states={states}
+              onMove={selInputFixed || selLocked ? undefined : moveTo}
+              onHover={setHover}
+            />
+          )}
           {sel && chains && chains.key === selKey && (
             <div className="chains no-print" role="region" aria-label="玉突きの候補">
               {chains.list === null && <p className="hint">探しています…</p>}
@@ -729,3 +808,26 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
   );
 }
 
+
+/** 教員別の印刷に付ける、本人の確認欄。 */
+function ConfirmBox({ draftName }: { draftName?: string }) {
+  return (
+    <div className="confirm-box">
+      <p>
+        この時間割で困ることがあれば、下の欄に書いて時間割係へ戻してください。
+        {draftName ? `「変」の印のコマは、「${draftName}」から変わったところです。` : ''}
+      </p>
+      <div className="confirm-row">
+        <div className="confirm-free">
+          <span>直してほしいところ</span>
+          <div className="rule" />
+          <div className="rule" />
+        </div>
+        <div className="confirm-stamp">
+          <span>確認しました</span>
+          <span className="stamp-box">印</span>
+        </div>
+      </div>
+    </div>
+  );
+}

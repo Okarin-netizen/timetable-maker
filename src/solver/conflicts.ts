@@ -3,7 +3,7 @@
 // 自動作成（solver.ts）の中では、同じ条件を速い形で数えている。判断の分かれやすいところは model/rules.ts にまとめている。
 import type { SchoolData, SlotPos } from '../model/types';
 import { parseSlotKey, slotKey } from '../model/types';
-import { doublesOf, sameDayAllowedMap, sameDayOk } from '../model/rules';
+import { ALL_PARTS, doublesOf, overloaded, partMask, sameDayAllowedMap, sameDayOkByPart } from '../model/rules';
 
 export type ConflictKind = 'teacher' | 'class' | 'sameDay' | 'room';
 
@@ -24,6 +24,8 @@ interface Item {
   room?: string;
   /** 同じ日に2回を「クラス×教科」で数えるときの教科。会議やクラスのない授業は null（それ自身で数える）。 */
   subject: string | null;
+  /** 隔週・前期後期の区分（rules.ts の partMask）。 */
+  mask: number;
 }
 
 function itemsOf(data: SchoolData): Item[] {
@@ -35,8 +37,9 @@ function itemsOf(data: SchoolData): Item[] {
       classes: l.classIds,
       room: l.roomId,
       subject: subjects.has(l.subjectId) && l.classIds.length > 0 ? l.subjectId : null,
+      mask: partMask(l.part),
     })),
-    ...data.meetings.map((m) => ({ id: m.id, teachers: m.teacherIds, classes: [], room: undefined, subject: null })),
+    ...data.meetings.map((m) => ({ id: m.id, teachers: m.teacherIds, classes: [], room: undefined, subject: null, mask: ALL_PARTS })),
   ];
 }
 
@@ -45,7 +48,7 @@ export function findConflicts(data: SchoolData, placements: Record<string, SlotP
   const byTeacher = new Map<string, string[]>(); // "教員|曜日-時限" → 授業・会議
   const byClass = new Map<string, string[]>();
   const byRoom = new Map<string, string[]>();
-  const byDay = new Map<string, { resourceId: string; day: number; entries: { id: string; period: number }[] }>();
+  const byDay = new Map<string, { resourceId: string; day: number; entries: { id: string; period: number; mask: number }[] }>();
   const push = <V,>(m: Map<string, V[]>, k: string, v: V) => {
     const list = m.get(k);
     if (list) list.push(v);
@@ -67,7 +70,7 @@ export function findConflicts(data: SchoolData, placements: Record<string, SlotP
         const key = `${g}|${p.day}`;
         let v = byDay.get(key);
         if (!v) byDay.set(key, (v = { resourceId, day: p.day, entries: [] }));
-        v.entries.push({ id: it.id, period: p.period });
+        v.entries.push({ id: it.id, period: p.period, mask: it.mask });
       }
     }
   }
@@ -77,17 +80,20 @@ export function findConflicts(data: SchoolData, placements: Record<string, SlotP
     const i = k.lastIndexOf('|');
     return { id: k.slice(0, i), slot: parseSlotKey(k.slice(i + 1)) };
   };
-  for (const [k, ids] of byTeacher) if (ids.length > 1) out.push({ kind: 'teacher', resourceId: split(k).id, slot: split(k).slot, activityIds: ids });
-  for (const [k, ids] of byClass) if (ids.length > 1) out.push({ kind: 'class', resourceId: split(k).id, slot: split(k).slot, activityIds: ids });
+  // A週とB週（前期と後期）の授業は同じコマに入っても重ならないので、区分ごとに数える
+  const maskOf = new Map(items.map((it) => [it.id, it.mask]));
+  const over = (ids: string[], cap = 1) => overloaded(ids.map((x) => maskOf.get(x) ?? ALL_PARTS), cap);
+  for (const [k, ids] of byTeacher) if (over(ids)) out.push({ kind: 'teacher', resourceId: split(k).id, slot: split(k).slot, activityIds: ids });
+  for (const [k, ids] of byClass) if (over(ids)) out.push({ kind: 'class', resourceId: split(k).id, slot: split(k).slot, activityIds: ids });
   const capOf = new Map(data.rooms.map((r) => [r.id, r.capacity]));
   for (const [k, ids] of byRoom) {
     const { id, slot } = split(k);
     const cap = capOf.get(id);
-    if (cap !== undefined && ids.length > cap) out.push({ kind: 'room', resourceId: id, slot, activityIds: ids });
+    if (cap !== undefined && over(ids, cap)) out.push({ kind: 'room', resourceId: id, slot, activityIds: ids });
   }
   const hasDoubles = new Map(data.lessons.map((l) => [l.id, doublesOf(l) > 0]));
   for (const v of byDay.values()) {
-    if (sameDayOk(v.entries, (id) => !!hasDoubles.get(id))) continue;
+    if (sameDayOkByPart(v.entries, (id) => !!hasDoubles.get(id))) continue;
     out.push({ kind: 'sameDay', resourceId: v.resourceId, slot: { day: v.day, period: -1 }, activityIds: [...new Set(v.entries.map((e) => e.id))] });
   }
   // 勤務時間外

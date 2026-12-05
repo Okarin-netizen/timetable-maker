@@ -1,5 +1,6 @@
 // 画面どうしで共有する型と、小さな計算。
-import type { SchoolData } from '../model/types';
+import type { LessonPart, SchoolData } from '../model/types';
+import { slotLoad } from '../model/rules';
 
 /** データを変える関数。今のデータを受け取り、変えた後のデータを返す関数を渡す。 */
 export type Update = (fn: (d: SchoolData) => SchoolData) => void;
@@ -23,16 +24,29 @@ export function toCount(value: string, min: number, max = Infinity): number {
   return Math.max(min, Math.min(max, n));
 }
 
-/** 教員ごとの担当コマ数（授業と会議の週の回数の合計）。 */
+/**
+ * 教員ごとの担当コマ数（授業と会議の週の回数の合計）。
+ * 隔週・前期後期の授業は、A週とB週（前期と後期）を同じコマに組み合わせたときのコマ数で数える。
+ */
 export function teacherLoads(d: SchoolData) {
-  const m = new Map<string, number>();
-  for (const l of d.lessons) for (const t of l.teacherIds) m.set(t, (m.get(t) ?? 0) + l.perWeek);
-  for (const x of d.meetings) for (const t of x.teacherIds) m.set(t, (m.get(t) ?? 0) + x.perWeek);
-  return m;
+  const items = new Map<string, { perWeek: number; part?: LessonPart }[]>();
+  const add = (t: string, it: { perWeek: number; part?: LessonPart }) => {
+    const v = items.get(t);
+    if (v) v.push(it);
+    else items.set(t, [it]);
+  };
+  for (const l of d.lessons) for (const t of l.teacherIds) add(t, l);
+  for (const x of d.meetings) for (const t of x.teacherIds) add(t, x);
+  return new Map([...items].map(([t, list]) => [t, slotLoad(list)]));
 }
-/** クラスごとの授業の週の回数の合計。 */
+/** クラスごとの授業のコマ数の合計（隔週・前期後期は組み合わせたときのコマ数）。 */
 export function classHours(d: SchoolData) {
-  const m = new Map<string, number>();
-  for (const l of d.lessons) for (const c of l.classIds) m.set(c, (m.get(c) ?? 0) + l.perWeek);
-  return m;
+  const items = new Map<string, typeof d.lessons>();
+  for (const l of d.lessons)
+    for (const c of l.classIds) {
+      const v = items.get(c);
+      if (v) v.push(l);
+      else items.set(c, [l]);
+    }
+  return new Map([...items].map(([c, list]) => [c, slotLoad(list)]));
 }

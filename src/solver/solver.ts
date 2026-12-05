@@ -3,9 +3,9 @@
 //   同じ教科を1日2回入れない、特別教室の定員）の違反数を、局所探索（タブー探索＋交換）で0まで減らす。
 // 後半：必ず守る条件を保ったまま、「できれば守る」条件の違反（重要度で重み付け）を減らす。
 // 結果の点検は conflicts.ts（必ず守る条件）と soft.ts（できれば守る条件）で、ここと同じ考え方で数え直す。
-import type { SchoolData, SlotPos } from '../model/types';
+import type { LessonPart, SchoolData, SlotPos } from '../model/types';
 import { parseSlotKey } from '../model/types';
-import { doublesOf, sameDayAllowedMap } from '../model/rules';
+import { doublesOf, partMask, sameDayAllowedMap } from '../model/rules';
 import { buildSlotGrid } from './slots';
 import { findSoftViolations, softWeights, spreadApplies } from './soft';
 import type { ConflictInfo } from './conflicts';
@@ -54,6 +54,8 @@ interface Activity {
   allowSameDay: boolean;
   spread: boolean;
   prefer: 0 | 1 | 2; // 0 なし、1 午前、2 午後
+  /** 隔週・前期後期の区分のうち、この活動が使うもの（Q 個のビット）。 */
+  mask: number;
 }
 
 /** 再現できる乱数（mulberry32）。 */
@@ -91,7 +93,11 @@ export function solve(data: SchoolData, opts: SolveOptions = {}): SolveResult {
   const S = grid.count;
   const D = grid.days;
   const W = softWeights(data.soft);
-  const softEnabled = W.perDay + W.consec + W.spread + W.prefer + W.teacherOff + W.avoidPeriod > 0;
+  const softEnabled = W.perDay + W.consec + W.spread + W.prefer + W.teacherOff + W.avoidPeriod + W.avoidDay + W.pack > 0;
+  // 隔週・前期後期の授業があるときは、各コマを4つの区分（A週前期・B週前期・A週後期・B週後期）に分けて数える。
+  // A週の授業とB週の授業は、同じ教員・クラスでも別の区分を使うので重ならない。なければ区分は1つ。
+  const Q = data.lessons.some((l) => l.part) ? 4 : 1;
+  const maskOf = (part?: LessonPart) => (Q === 1 ? 1 : partMask(part));
 
   const tIdx = new Map(data.teachers.map((t, i) => [t.id, i]));
   const cIdx = new Map(data.classes.map((c, i) => [c.id, i]));
@@ -137,6 +143,9 @@ export function solve(data: SchoolData, opts: SolveOptions = {}): SolveResult {
     return off;
   });
   const subjectAvoid: (Set<number> | null)[] = data.subjects.map((x) => (x.avoidPeriods?.length ? new Set(x.avoidPeriods) : null));
+  const subjectAvoidDay: (Set<number> | null)[] = data.subjects.map((x) => (x.avoidDays?.length ? new Set(x.avoidDays) : null));
+  // 「授業を詰める」教員
+  const teacherPack = Uint8Array.from(data.teachers, (t) => (t.pack ? 1 : 0));
   const sameDayNext = (s: number) => s + 1 < S && grid.dayOf[s + 1] === grid.dayOf[s];
 
   // 授業と会議を同じ「活動」として扱う。
@@ -156,6 +165,7 @@ export function solve(data: SchoolData, opts: SolveOptions = {}): SolveResult {
       allowSameDay: !!sameDayAllowed.get(l.id),
       spread: spreadApplies(l.perWeek),
       prefer: pref === 'am' ? 1 : pref === 'pm' ? 2 : 0,
+      mask: maskOf(l.part),
     });
     const dbl = doublesOf(l);
     shapes.push({ singles: l.perWeek - dbl * 2, doubles: dbl, fixed: l.fixed.map((p) => grid.index(p)).filter((i) => i >= 0) });
@@ -171,6 +181,7 @@ export function solve(data: SchoolData, opts: SolveOptions = {}): SolveResult {
       allowSameDay: !!sameDayAllowed.get(m.id),
       spread: false,
       prefer: 0,
+      mask: maskOf(),
     });
     shapes.push({ singles: m.perWeek, doubles: 0, fixed: m.fixed.map((p) => grid.index(p)).filter((i) => i >= 0) });
   }
@@ -236,12 +247,13 @@ export function solve(data: SchoolData, opts: SolveOptions = {}): SolveResult {
 
   // ---- 各コマの使われ方を数え、違反の量を差分で保つ ----
 
-  // 占有の数え上げ（教員・クラス・特別教室ごとに、各コマに入っている駒の数）
-  const tOcc = new Int16Array(T * S);
-  const tLes = new Int16Array(T * S); // 授業だけ（できれば守る条件用）
-  const cOcc = new Int16Array(C * S);
-  const rOcc = new Int16Array(R * S);
-  const csd = new Int16Array(C * SUB * D); // クラス×教科×曜日
+  // 占有の数え上げ（教員・クラス・特別教室ごとに、各コマの区分ごとに入っている駒の数）
+  // 添え字は (教員×S＋コマ)×Q＋区分 のように、いちばん内側を区分にする。
+  const tOcc = new Int16Array(T * S * Q);
+  const tLes = new Int16Array(T * S); // 授業だけ（できれば守る条件用。区分は分けない）
+  const cOcc = new Int16Array(C * S * Q);
+  const rOcc = new Int16Array(R * S * Q);
+  const csd = new Int16Array(C * SUB * D * Q); // クラス×教科×曜日×区分
   const aDay = new Int16Array(A * D); // 活動×曜日の回数
   const slotOf = new Int32Array(N).fill(-1);
   let cost = 0;
@@ -258,17 +270,24 @@ export function solve(data: SchoolData, opts: SolveOptions = {}): SolveResult {
     let n = 0;
     let run = 0;
     let consecOver = 0;
+    let first = -1;
+    let last = -1;
     for (let x = from; x < to; x++) {
       if (tLes[x] > 0) {
         n++;
         run++;
+        if (first < 0) first = x;
+        last = x;
       } else {
         if (run > W.consecLimit) consecOver += run - W.consecLimit;
         run = 0;
       }
     }
     if (run > W.consecLimit) consecOver += run - W.consecLimit;
-    return Math.max(0, n - W.perDayLimit) * W.perDay + consecOver * W.consec;
+    let v = Math.max(0, n - W.perDayLimit) * W.perDay + consecOver * W.consec;
+    // 授業を詰める教員：授業の間の空きコマと、授業が1コマだけの日（soft.ts の packAmount と同じ数え方）
+    if (W.pack && teacherPack[t] && n > 0) v += (last - first + 1 - n + (n === 1 ? 1 : 0)) * W.pack;
+    return v;
   };
   const spreadCalc = (ai: number) => {
     let n = 0;
@@ -297,6 +316,7 @@ export function solve(data: SchoolData, opts: SolveOptions = {}): SolveResult {
       const av = subjectAvoid[a.subject];
       if (av) for (let k = 0; k < instLen[i]; k++) if (av.has(periodOf[s + k])) total += W.avoidPeriod;
     }
+    if (W.avoidDay && a.subject >= 0 && subjectAvoidDay[a.subject]?.has(grid.dayOf[s])) total += W.avoidDay * instLen[i];
     return total;
   };
   const softAll = () => {
@@ -313,29 +333,28 @@ export function solve(data: SchoolData, opts: SolveOptions = {}): SolveResult {
     const len = instLen[i];
     const d = grid.dayOf[s];
     const tdOld = trackSoft && a.isLesson ? a.teachers.map((t) => tdPen[t * D + d]) : null;
+    const mask = a.mask;
     for (let k = 0; k < len; k++) {
       const x = s + k;
-      if (dir > 0) {
-        for (const t of a.teachers) {
-          if (tOcc[t * S + x]++ >= 1) cost++;
-          if (a.isLesson) tLes[t * S + x]++;
+      for (let q = 0; q < Q; q++) {
+        if (!(mask & (1 << q))) continue;
+        if (dir > 0) {
+          for (const t of a.teachers) if (tOcc[(t * S + x) * Q + q]++ >= 1) cost++;
+          for (const c of a.classes) if (cOcc[(c * S + x) * Q + q]++ >= 1) cost++;
+          if (a.room >= 0 && rOcc[(a.room * S + x) * Q + q]++ >= roomCap[a.room]) cost++;
+        } else {
+          for (const t of a.teachers) if (--tOcc[(t * S + x) * Q + q] >= 1) cost--;
+          for (const c of a.classes) if (--cOcc[(c * S + x) * Q + q] >= 1) cost--;
+          if (a.room >= 0 && --rOcc[(a.room * S + x) * Q + q] >= roomCap[a.room]) cost--;
         }
-        for (const c of a.classes) if (cOcc[c * S + x]++ >= 1) cost++;
-        if (a.room >= 0 && rOcc[a.room * S + x]++ >= roomCap[a.room]) cost++;
-      } else {
-        for (const t of a.teachers) {
-          if (--tOcc[t * S + x] >= 1) cost--;
-          if (a.isLesson) tLes[t * S + x]--;
-        }
-        for (const c of a.classes) if (--cOcc[c * S + x] >= 1) cost--;
-        if (a.room >= 0 && --rOcc[a.room * S + x] >= roomCap[a.room]) cost--;
       }
+      if (a.isLesson) for (const t of a.teachers) tLes[t * S + x] += dir;
     }
-    // 同じ日に2回（2時間続きは1回と数える）
+    // 同じ日に2回（2時間続きは1回と数える。隔週・前期後期は区分ごとに数える）
     if (dir > 0) {
       if (!a.allowSameDay) {
         if (a.subject >= 0 && a.classes.length) {
-          for (const c of a.classes) if (csd[(c * SUB + a.subject) * D + d]++ >= 1) cost++;
+          for (const c of a.classes) for (let q = 0; q < Q; q++) if (mask & (1 << q) && csd[((c * SUB + a.subject) * D + d) * Q + q]++ >= 1) cost++;
         } else if (aDay[ai * D + d] >= 1) cost++;
       }
       aDay[ai * D + d]++;
@@ -343,7 +362,7 @@ export function solve(data: SchoolData, opts: SolveOptions = {}): SolveResult {
       aDay[ai * D + d]--;
       if (!a.allowSameDay) {
         if (a.subject >= 0 && a.classes.length) {
-          for (const c of a.classes) if (--csd[(c * SUB + a.subject) * D + d] >= 1) cost--;
+          for (const c of a.classes) for (let q = 0; q < Q; q++) if (mask & (1 << q) && --csd[((c * SUB + a.subject) * D + d) * Q + q] >= 1) cost--;
         } else if (aDay[ai * D + d] >= 1) cost--;
       }
     }
@@ -379,14 +398,17 @@ export function solve(data: SchoolData, opts: SolveOptions = {}): SolveResult {
     const a = acts[ai];
     for (let k = 0; k < instLen[i]; k++) {
       const x = s + k;
-      for (const t of a.teachers) if (tOcc[t * S + x] > 1) return true;
-      for (const c of a.classes) if (cOcc[c * S + x] > 1) return true;
-      if (a.room >= 0 && rOcc[a.room * S + x] > roomCap[a.room]) return true;
+      for (let q = 0; q < Q; q++) {
+        if (!(a.mask & (1 << q))) continue;
+        for (const t of a.teachers) if (tOcc[(t * S + x) * Q + q] > 1) return true;
+        for (const c of a.classes) if (cOcc[(c * S + x) * Q + q] > 1) return true;
+        if (a.room >= 0 && rOcc[(a.room * S + x) * Q + q] > roomCap[a.room]) return true;
+      }
     }
     if (!a.allowSameDay) {
       const d = grid.dayOf[s];
       if (a.subject >= 0 && a.classes.length) {
-        for (const c of a.classes) if (csd[(c * SUB + a.subject) * D + d] > 1) return true;
+        for (const c of a.classes) for (let q = 0; q < Q; q++) if (a.mask & (1 << q) && csd[((c * SUB + a.subject) * D + d) * Q + q] > 1) return true;
       } else if (aDay[ai * D + d] > 1) return true;
     }
     return false;

@@ -10,11 +10,14 @@ import type { TabProps } from './common';
 import { PastePanel } from './PastePanel';
 import { teacherLoads, totalSlots } from './common';
 import { Help } from './Help';
+import { SurveySheet } from './SurveySheet';
 
 export function TeachersTab({ data, update }: TabProps) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [pasting, setPasting] = useState(false);
   const [query, setQuery] = useState('');
+  /** 希望調査の用紙を出しているか。 */
+  const [survey, setSurvey] = useState(false);
   const q = query.replace(/\s+/g, '');
   const matches = (t: Teacher) => {
     if (!q) return true;
@@ -63,6 +66,8 @@ export function TeachersTab({ data, update }: TabProps) {
   /** 追加したばかりの教員。氏名の欄に入力の位置を移し、仮の名前を選んだ状態にする。 */
   const [addedId, setAddedId] = useState<string | null>(null);
 
+  if (survey) return <div className="tab-body"><SurveySheet data={data} onClose={() => setSurvey(false)} /></div>;
+
   return (
     <div className="tab-body">
       <div className="toolbar">
@@ -72,6 +77,9 @@ export function TeachersTab({ data, update }: TabProps) {
         <input type="search" className="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="氏名・教科・学年団で探す" aria-label="教員を探す" />
         <button type="button" onClick={sortTeachers} title="学年団の今の並びを保ったまま、学年団の中を教科順に並べ替えます">
           学年団・教科順に並べる
+        </button>
+        <button type="button" onClick={() => setSurvey(true)} title="先生に配って、来られないコマ（×）とできれば空けたいコマ（△）を書いてもらう用紙を印刷します">
+          希望調査
         </button>
         <button type="button" onClick={() => setPasting(!pasting)} aria-expanded={pasting}>
           Excelから貼り付け
@@ -175,6 +183,7 @@ export function TeachersTab({ data, update }: TabProps) {
                       <span>
                         {t.unavailable.length ? `${t.unavailable.length}コマ不在` : '全日'}
                         {t.preferOff?.length ? `・△${t.preferOff.length}` : ''}
+                        {t.pack && <small className="pack-mark">授業を詰める</small>}
                       </span>
                     </button>
                   </td>
@@ -212,6 +221,10 @@ export function TeachersTab({ data, update }: TabProps) {
                           />
                         </div>
                         <div className="detail-actions">
+                          <label className="inline pack-check" title="条件の画面の「授業を詰める先生」で、重要度を決めます">
+                            <input type="checkbox" checked={!!t.pack} onChange={(e) => set(t.id, { pack: e.target.checked || undefined })} />
+                            授業を詰める（空きコマと、1コマだけの日を減らす。非常勤の先生など）
+                          </label>
                           {data.settings.days.map((d, di) => {
                             const keys = Array.from({ length: data.settings.periodsPerDay[di] }, (_, p) => `${di}-${p}`);
                             const allOff = keys.every((k) => t.unavailable.includes(k));
