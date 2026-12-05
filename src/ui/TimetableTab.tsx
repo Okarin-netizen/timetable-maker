@@ -8,7 +8,6 @@ import { describeConflict, describeMoveProblems } from './describe';
 import { SoftReport } from './SoftReport';
 import { activityLabel, slotsLabel } from './labels';
 import { downloadTimetableXlsx } from '../export/timetableXlsx';
-import { chipStyle, subjectHue } from './colors';
 import type { Update } from './common';
 import type { ChainSuggestion, TargetState } from '../model/edit';
 import { blockAt, isInputFixed, isLocked, lockedCount, moveBlock, pruneLocks, suggestChains, targetStates, toggleLock } from '../model/edit';
@@ -16,98 +15,13 @@ import { currentDraft, nextDraftName, placementDiffCount, saveDraft } from '../m
 import type { CellEntry } from './cells';
 import { buildCellIndex, cellKey, lessonCount, sortClasses, weekSlots } from './cells';
 import { CardSheet } from './CardSheet';
+import { Cell } from './TimetableCell';
 import { FreeTeachers } from './FreeTeachers';
 
 type View = 'overview' | 'classes' | 'teacher' | 'class' | 'room' | 'cards';
 type RowKind = 'teacher' | 'class' | 'room';
 /** 選んでいるコマ（授業・会議と、そのコマの位置）。 */
 type Sel = { id: string; pos: SlotPos } | null;
-
-const TARGET_TITLE: Record<TargetState, string> = {
-  ok: 'ここへ動かせます',
-  swap: 'ここのコマと入れ替えます',
-  bad: 'ここへ動かすと重なりができます',
-  none: 'ここへは動かせません',
-};
-
-interface CellProps {
-  entries?: CellEntry[];
-  data: SchoolData;
-  off?: boolean;
-  dayStart?: boolean;
-  /** 同じコマに入れる数（特別教室の使える数）。これを超えると重なり。ふつうは1。 */
-  cap?: number;
-  pos: SlotPos;
-  /** この行が選んだ授業に関わるとき、動かした先の見込み。 */
-  target?: TargetState;
-  selected?: boolean;
-  /** 守れなかった条件の一覧から選んだコマ。 */
-  focus?: boolean;
-  /** 比べている案と中身が違うコマ（その案での中身）。 */
-  diff?: { name: string; was: string };
-  onPick: (e: CellEntry | undefined, pos: SlotPos, target?: TargetState) => void;
-  onDragFrom: (e: CellEntry) => void;
-  onDropTo: (pos: SlotPos) => void;
-  /** 動かした先の見込みがあるコマに、マウスを重ねた・キーで移ったとき（理由を右の欄に出す）。 */
-  onHover?: (pos: SlotPos | null) => void;
-}
-
-/** 教科の略称は小さな札（枠つき）にして、色がなくても教科と分かるようにする。 */
-function Label({ text, subject }: { text: string; subject: boolean }) {
-  return subject && text ? <span className="tt-subj">{text}</span> : <>{text}</>;
-}
-
-function Cell({ entries, data, off, dayStart, cap = 1, pos, target, selected, focus, diff, onPick, onDragFrom, onDropTo, onHover }: CellProps) {
-  const filled = !!entries && entries.length > 0;
-  const clash = filled && entries.length > cap;
-  /** 2つ以上を並べて出す（重なり、または使える数が2以上の特別教室）。 */
-  const multi = filled && entries.length > 1;
-  const e = filled ? entries[0] : undefined;
-  const cls = ['tt-cell', off ? 'off' : '', dayStart ? 'day-start' : '', filled ? 'filled' : '', clash ? 'clash' : '', e?.meeting ? 'meeting' : '', e?.subjectId && !multi ? 'chipcell' : '', e?.locked ? 'locked' : '', selected ? 'selected' : '', focus ? 'focus' : '', diff ? 'diff' : '', target ? `target-${target}` : '']
-    .filter(Boolean)
-    .join(' ');
-  const interactive = filled || (target && target !== 'none');
-  const title = [filled ? entries.map((x) => `${x.top} ${x.bottom}`).join(' / ') : '', e?.locked ? '（固定）' : '', diff ? `［${diff.name}では ${diff.was || '空き'}］` : '', target ? TARGET_TITLE[target] : ''].filter(Boolean).join(' ');
-  return (
-    <td
-      className={cls}
-      style={!filled || multi || e?.meeting ? undefined : chipStyle(subjectHue(data, e?.subjectId))}
-      title={title || undefined}
-      tabIndex={interactive ? 0 : undefined}
-      draggable={filled && !e?.locked}
-      onClick={() => onPick(e, pos, target)}
-      onMouseEnter={target ? () => onHover?.(pos) : undefined}
-      onMouseLeave={target ? () => onHover?.(null) : undefined}
-      onFocus={target ? () => onHover?.(pos) : undefined}
-      onKeyDown={(ev) => {
-        if (ev.key === 'Enter' || ev.key === ' ') {
-          ev.preventDefault();
-          onPick(e, pos, target);
-        }
-      }}
-      onDragStart={(ev) => {
-        if (!e) return;
-        ev.dataTransfer.effectAllowed = 'move';
-        ev.dataTransfer.setData('text/plain', e.id);
-        onDragFrom(e);
-      }}
-      onDragOver={(ev) => {
-        if (target && target !== 'none') ev.preventDefault();
-      }}
-      onDrop={(ev) => {
-        ev.preventDefault();
-        onDropTo(pos);
-      }}
-    >
-      {filled && (
-        <>
-          <div className="tt-top">{multi ? entries.map((x) => x.top).join('/') : <Label text={e!.top} subject={e!.subjectAt === 'top'} />}</div>
-          <div className="tt-bottom">{multi ? entries.map((x) => x.bottom).join('/') : <Label text={e!.bottom} subject={e!.subjectAt === 'bottom'} />}</div>
-        </>
-      )}
-    </td>
-  );
-}
 
 export function TimetableTab({ data, update }: { data: SchoolData; update: Update }) {
   const [view, setView] = useState<View>('overview');
