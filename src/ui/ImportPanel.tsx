@@ -2,14 +2,12 @@ import { useRef, useState } from 'react';
 import type { SchoolData } from '../model/types';
 import { normalize } from '../state/storage';
 import { importGrid, importPrevious, mergeData } from '../model/importer';
-import type { GridPasteResult, ImportResult, MergeSummary } from '../model/importer';
+import type { GridPasteResult, ImportResult } from '../model/importer';
 import { keepBeforeRegenerate } from '../model/drafts';
 import type { TabProps } from './common';
 
-type Pending =
-  | { kind: 'merge'; file: string; data: SchoolData; summary: MergeSummary }
-  | { kind: 'prev'; file: string; result: ImportResult }
-  | null;
+/** 選んだファイル。合わせた結果は、確かめている間の変更も入るよう、そのときのデータから作り直す。 */
+type Pending = { kind: 'merge' | 'prev'; file: string; other: SchoolData } | null;
 
 const readFile = async (f: File) => normalize(JSON.parse(await f.text()));
 
@@ -30,17 +28,14 @@ export function ImportPanel({ data, update }: TabProps) {
   };
   const onMergeFile = async (f: File) => {
     try {
-      const other = await readFile(f);
-      const r = mergeData(data, other);
-      setPending({ kind: 'merge', file: f.name, data: r.data, summary: r.summary });
+      setPending({ kind: 'merge', file: f.name, other: await readFile(f) });
     } catch (e) {
       setError(`ファイルを開けませんでした。${e instanceof Error ? e.message : ''}`);
     }
   };
   const onPrevFile = async (f: File) => {
     try {
-      const prev = await readFile(f);
-      setPending({ kind: 'prev', file: f.name, result: importPrevious(data, prev) });
+      setPending({ kind: 'prev', file: f.name, other: await readFile(f) });
     } catch (e) {
       setError(`ファイルを開けませんでした。${e instanceof Error ? e.message : ''}`);
     }
@@ -51,7 +46,8 @@ export function ImportPanel({ data, update }: TabProps) {
       `${from}から${r.placed}コマを置き、固定しました（全部で${r.total}コマ）。${data.timetable ? '前の時間割は「作り直す前」の案として残しました。' : ''}置けなかった授業は、「自動作成」で「固定したコマは動かさず、残りだけを作り直す」を使うと入ります。`,
     );
   };
-  const s = pending?.kind === 'merge' ? pending.summary : null;
+  const s = pending?.kind === 'merge' ? mergeData(data, pending.other).summary : null;
+  const prevResult = pending?.kind === 'prev' ? importPrevious(data, pending.other) : null;
 
   return (
     <section className="card import-panel">
@@ -82,8 +78,8 @@ export function ImportPanel({ data, update }: TabProps) {
               type="button"
               className="primary"
               onClick={() => {
-                const next = pending.data;
-                update(() => next);
+                const other = pending.other;
+                update((d) => mergeData(d, other).data);
                 setPending(null);
                 setDone(`「${pending.file}」を合わせました。`);
               }}
@@ -103,12 +99,12 @@ export function ImportPanel({ data, update }: TabProps) {
         前の時間割のファイルを選ぶ…
       </button>
       <input ref={prevRef} type="file" accept=".json,application/json" hidden onChange={(e) => (e.target.files?.[0] && onPrevFile(e.target.files[0]), (e.target.value = ''))} />
-      {pending?.kind === 'prev' && (
+      {pending?.kind === 'prev' && prevResult && (
         <div className="import-preview">
           <p>
-            「{pending.file}」から、{pending.result.total}コマのうち{pending.result.placed}コマを置けます。{data.timetable && '今の時間割は「作り直す前」の案として残ります。'}
+            「{pending.file}」から、{prevResult.total}コマのうち{prevResult.placed}コマを置けます。{data.timetable && '今の時間割は「作り直す前」の案として残ります。'}
           </p>
-          {pending.result.notes.map((n) => (
+          {prevResult.notes.map((n) => (
             <p key={n} className="hint">
               {n}
             </p>
@@ -118,7 +114,7 @@ export function ImportPanel({ data, update }: TabProps) {
               type="button"
               className="primary"
               onClick={() => {
-                applyTimetable(pending.result, `「${pending.file}」`);
+                applyTimetable(prevResult, `「${pending.file}」`);
                 setPending(null);
               }}
             >

@@ -28,6 +28,17 @@ describe('時間割の案', () => {
     expect(d.drafts![0].timetable.placements.a[0].period).toBe(3);
   });
 
+  it('自動の案が上限のとき、いちばん古い自動の案に切り替えても、その案は消えない', () => {
+    let d = withTt(0);
+    for (let i = 1; i <= 5; i++) d = { ...keepBeforeRegenerate(d), timetable: tt(i) };
+    expect(d.drafts!.filter((x) => x.auto).length).toBe(5);
+    const oldest = d.drafts![0];
+    d = switchToDraft(d, oldest.id);
+    expect(d.timetable).toBe(oldest.timetable);
+    expect(d.drafts!.some((x) => x.id === oldest.id)).toBe(true);
+    expect(d.drafts!.filter((x) => x.auto).length).toBe(5);
+  });
+
   it('名前は案A、案B…と進み、上限を超えない', () => {
     let d = withTt(0);
     for (let i = 0; i < MAX_DRAFTS + 3; i++) d = { ...saveDraft(d, nextDraftName(d)), timetable: tt(i + 1) };

@@ -355,6 +355,10 @@ main {
   margin: 4px 0 12px;
   max-width: 72em;
 }
+.crash {
+  max-width: 720px;
+  margin: 48px auto;
+}
 .empty {
   color: var(--ink-2);
   padding: 32px;
@@ -3082,6 +3086,12 @@ input.search {
 }
 .dc-list tr.undecided td {
   background: var(--bad-soft);
+}
+.dc-warn {
+  color: var(--bad);
+}
+.dc-covered {
+  color: var(--ink-2);
 }
 .dc-note {
   display: block;

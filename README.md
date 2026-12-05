@@ -41,9 +41,19 @@ npm run build   # dist/index.html に1つのHTMLファイルとしてまとめ�
 
 - `src/model/` データの形（`types.ts`）、サンプル（`sample.ts`）、作成前の点検（`validate.ts`）、自動作成・点検・手直しでそろえる判断（`rules.ts`、同じ日に2回など）、手直し（`edit.ts`）、案（`drafts.ts`）、Excel からの貼り付け（`paste.ts`）、ほかのデータの取り込み（`importer.ts`）、曜日を消したときのずれ直し（`week.ts`）
 - `src/solver/` 自動作成（`solver.ts`）、必ず守る条件の点検（`conflicts.ts`）、できれば守る条件の点検（`soft.ts`）。画面が固まらないよう Web Worker（`worker.ts`）で動かす
-- `src/ui/` 画面。表の1コマの中身（`cells.ts`）は画面と Excel の書き出しで共有する。点検の結果を文にする（`describe.ts`）
-- `src/state/` ブラウザ内への保存とファイルの読み書き
+- `src/model/` のうち、日々の授業変更の案と、選んだ案どうしの突き合わせは `dayChange.ts`
+- `src/ui/` 画面。表の1コマの中身（`cells.ts`）は画面と Excel の書き出しで共有する。表の1コマの表示と操作は `TimetableCell.tsx`。点検の結果を文にする（`describe.ts`）。思わぬ誤りで画面が描けないときの退避の画面は `ErrorBoundary.tsx`
+- `src/state/` ブラウザ内への保存とファイルの読み書き。読み込んだデータの形の確かめは `normalize.ts`
 - `src/export/` Excel（.xlsx）の書き出し。外部のライブラリを使わずに作る
+
+## 機能を足すときの手順
+
+- **データに項目を足す**：`src/model/types.ts` に足し、古いファイルを開いたときの補い方を `src/state/normalize.ts` に書く（配列・数は形を確かめる）。分担入力の合体で引き継ぐなら `src/model/importer.ts` の `mergeData` も
+- **必ず守る条件を足す**：判断そのものを `src/model/rules.ts` に置き、自動作成（`src/solver/solver.ts`）・点検（`src/solver/conflicts.ts`）・手直し（`src/model/edit.ts`）から同じ関数を使う。食い違うと「できました」なのに赤枠が出る
+- **できれば守る条件を足す**：`types.ts` の `SoftRules` と `DEFAULT_SOFT` に足し（古いファイルには既定の値が入る）、数え方と重み（`softWeights`）を `src/solver/soft.ts` に書き、自動作成（`solver.ts`）の数え方をそれにそろえる。画面は `ConditionsTab.tsx`、違反の文は `src/ui/describe.ts`
+- **画面（目次の項目）を足す**：`src/App.tsx` の `TABS` に足す。入力の案内に出すなら `src/ui/guideSteps.ts` にも
+- **このパソコンにだけ覚える設定**：`localStorage` のキーは `timetable-maker:` で始める（データ本体は `timetable-maker:data:v1`）
+- 判断や計算は `src/model/`・`src/solver/` の副作用のない関数にしてテストを書き、画面の部品はそれを呼ぶだけにする
 
 ## この先の予定
 

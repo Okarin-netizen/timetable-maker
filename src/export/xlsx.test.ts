@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SMALL_SAMPLE, makeSample } from '../model/sample';
 import { solve } from '../solver/solver';
 import { timetableSheets, timetableXlsx, hueFill } from './timetableXlsx';
+import { buildXlsx } from './xlsx';
 
 /** 無圧縮 zip の中身を取り出す（テスト用）。 */
 function unzip(b: Uint8Array): Map<string, string> {
@@ -36,6 +37,14 @@ describe('Excel 書き出し', () => {
     expect(overview.rows.length).toBe(3 + d.teachers.length * 2);
     const cells = overview.rows.slice(3).flat().filter((c) => typeof c.v === 'string' && c.v !== '').length;
     expect(cells).toBeGreaterThan(d.teachers.length);
+  });
+
+  it('XML に書けない制御文字は外し、記号はエスケープする', () => {
+    const files = unzip(buildXlsx([{ name: 'A&B', rows: [[{ v: '国\u0001語<1>\t"x"' }]] }]));
+    const sheet = files.get('xl/worksheets/sheet1.xml')!;
+    expect(sheet).toContain('国語&lt;1&gt;\t&quot;x&quot;');
+    expect(sheet).not.toContain('\u0001');
+    expect(files.get('xl/workbook.xml')).toContain('name="A&amp;B"');
   });
 
   it('色相から薄い色を作る', () => {
