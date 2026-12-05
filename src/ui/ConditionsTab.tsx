@@ -3,6 +3,7 @@ import type { Importance, SoftRules } from '../model/types';
 import type { TabProps } from './common';
 import { toCount } from './common';
 import { chipStyle, subjectHue } from './colors';
+import { MultiPick } from './MultiPick';
 
 const IMPORTANCE: [Importance, string][] = [
   ['low', '低'],
@@ -56,6 +57,11 @@ export function ConditionsTab({ data, update }: TabProps) {
   const roomLessons = data.lessons.filter((l) => l.roomId).length;
   const teachersWithOff = data.teachers.filter((t) => t.preferOff?.length).length;
   const doubleLessons = data.lessons.filter((l) => (l.doubles ?? 0) > 0).length;
+  const partLessons = data.lessons.filter((l) => l.part).length;
+  const packIds = data.teachers.filter((t) => t.pack).map((t) => t.id);
+  const teacherItems = data.teachers.map((t) => ({ id: t.id, label: t.name, group: t.group || '（学年団なし）' }));
+  // 前のファイルには新しい条件がないので、決まった値で補う
+  const cond = (k: 'avoidDay' | 'pack') => soft[k] ?? { on: true, importance: 'mid' as Importance };
 
   return (
     <div className="tab-body narrow">
@@ -145,6 +151,67 @@ export function ConditionsTab({ data, update }: TabProps) {
             </div>
             <p className="hint">押した時限（色の付いた数字）には、その教科をできるだけ入れません。</p>
           </CondRow>
+          <CondRow
+            on={cond('avoidDay').on}
+            importance={cond('avoidDay').importance}
+            onToggle={(on) => update((d) => ({ ...d, soft: { ...d.soft, avoidDay: { ...cond('avoidDay'), on } } }))}
+            onImportance={(v) => update((d) => ({ ...d, soft: { ...d.soft, avoidDay: { ...cond('avoidDay'), importance: v } } }))}
+            title="教科を入れない曜日"
+            desc="教科ごとに、できるだけ入れない曜日を選びます。月曜は祝日で授業が減るので、週1回の音楽・美術・道徳などを月曜に入れない、といった使い方をします。"
+          >
+            <div className="avoid-grid" role="table" aria-label="教科を入れない曜日">
+              {data.subjects.map((x) => (
+                <div key={x.id} className="avoid-row" role="row">
+                  <span className="chip" style={chipStyle(subjectHue(data, x.id))}>
+                    {x.short}
+                  </span>
+                  <span className="prefer-name">{x.name}</span>
+                  <span className="avoid-periods">
+                    {data.settings.days.map((dn, day) => {
+                      const on = !!x.avoidDays?.includes(day);
+                      return (
+                        <button
+                          type="button"
+                          key={day}
+                          className={`avoid-btn ${on ? 'on' : ''}`}
+                          aria-pressed={on}
+                          disabled={!cond('avoidDay').on}
+                          title={`${x.name}を${dn}曜に${on ? '入れてよいことにする' : '入れない'}`}
+                          onClick={() =>
+                            update((d) => ({
+                              ...d,
+                              subjects: d.subjects.map((y) => (y.id === x.id ? { ...y, avoidDays: on ? (y.avoidDays ?? []).filter((q) => q !== day) : [...(y.avoidDays ?? []), day].sort((a, b) => a - b) } : y)),
+                            }))
+                          }
+                        >
+                          {dn}
+                        </button>
+                      );
+                    })}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <p className="hint">押した曜日（色の付いた字）には、その教科をできるだけ入れません。</p>
+          </CondRow>
+          <CondRow
+            on={cond('pack').on}
+            importance={cond('pack').importance}
+            onToggle={(on) => update((d) => ({ ...d, soft: { ...d.soft, pack: { ...cond('pack'), on } } }))}
+            onImportance={(v) => update((d) => ({ ...d, soft: { ...d.soft, pack: { ...cond('pack'), importance: v } } }))}
+            title="授業を詰める先生"
+            desc="選んだ先生（非常勤の先生など）の授業を、来る日の中で続けて入れます。授業と授業の間の空きコマと、授業が1コマだけの日をできるだけ減らします。来られない曜日は、教員の画面の「勤務」で斜線にしてください。"
+          >
+            <div className="pack-pick">
+              <MultiPick
+                items={teacherItems}
+                value={packIds}
+                onChange={(ids) => update((d) => ({ ...d, teachers: d.teachers.map((t) => ({ ...t, pack: ids.includes(t.id) || undefined })) }))}
+                placeholder="先生を選ぶ"
+              />
+            </div>
+            <p className="hint">{packIds.length ? `${packIds.length}名の先生の授業を詰めます。教員の画面の「勤務」でも選べます。` : 'まだ選んだ先生はいません。'}</p>
+          </CondRow>
         </div>
       </section>
 
@@ -160,6 +227,7 @@ export function ConditionsTab({ data, update }: TabProps) {
           <li>特別教室を、同じ時限に使える数より多く使わない（{roomLessons ? `${roomLessons}件の授業が特別教室を使います` : '特別教室は基本設定で登録します'}）</li>
           <li>2時間続きの授業は、同じ日の続いた2コマに置く（{doubleLessons ? `${doubleLessons}件の授業にあります` : '授業の画面で回数を入れます'}）</li>
         </ul>
+        {partLessons > 0 && <p className="hint">隔週（A週・B週）と前期・後期の授業が{partLessons}件あります。A週とB週、前期と後期の授業は、同じクラス・同じ先生でも同じコマに入れてよいものとして扱います。</p>}
       </section>
     </div>
   );

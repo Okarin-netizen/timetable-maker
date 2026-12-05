@@ -1,6 +1,6 @@
 // 「必ず守る条件」のうち、自動作成・点検・手直しの3か所で同じ判断をそろえる必要があるもの。
 // ここを1か所にまとめておくことで、自動作成では守れたのに点検では違反になる、といった食い違いを防ぐ。
-import type { Lesson, Meeting, SchoolData } from './types';
+import type { Lesson, LessonPart, Meeting, SchoolData } from './types';
 
 /** 2時間続きの回数を、週の回数に収まる範囲にそろえる。 */
 export const doublesOf = (a: { perWeek: number; doubles?: number }) => Math.max(0, Math.min(a.doubles ?? 0, Math.floor(a.perWeek / 2)));
@@ -58,4 +58,69 @@ export function sameDayAllowedMap(data: SchoolData): Map<string, boolean> {
     allowedCache.set(data, m);
   }
   return m;
+}
+
+// ---- 隔週・前期後期 ----
+// 1年を「A週の前期・B週の前期・A週の後期・B週の後期」の4つに分け、授業がどれに入るかを4ビットで表す。
+// 毎週の授業は4つすべて、A週の授業は2つ（A週の前期と後期）、前期の授業は2つ（A週とB週の前期）。
+// 2つの授業が同じコマで重なるのは、ビットが1つでも重なるとき。
+
+/** 4つの区分すべて（毎週の授業）。 */
+export const ALL_PARTS = 0b1111;
+
+export function partMask(part?: LessonPart): number {
+  switch (part) {
+    case 'weekA':
+      return 0b0101;
+    case 'weekB':
+      return 0b1010;
+    case 'term1':
+      return 0b0011;
+    case 'term2':
+      return 0b1100;
+    default:
+      return ALL_PARTS;
+  }
+}
+
+export const PART_LABEL: Record<LessonPart, { short: string; long: string }> = {
+  weekA: { short: 'A', long: 'A週' },
+  weekB: { short: 'B', long: 'B週' },
+  term1: { short: '前', long: '前期' },
+  term2: { short: '後', long: '後期' },
+};
+
+/** 同じコマに入るものの区分（partMask）を並べたとき、どれかの区分で cap を超えるか。 */
+export function overloaded(masks: number[], cap = 1): boolean {
+  if (masks.length <= cap) return false;
+  for (let q = 0; q < 4; q++) {
+    let n = 0;
+    for (const m of masks) if (m & (1 << q)) n++;
+    if (n > cap) return true;
+  }
+  return false;
+}
+
+/**
+ * 授業の回数を、コマの数に直した合計。隔週・前期後期の授業は、組み合わせて同じコマに入れたときの数
+ * （区分ごとの合計のうち最も多いもの）。毎週の授業だけなら、週の回数の合計と同じ。
+ */
+export function slotLoad(items: { perWeek: number; part?: LessonPart }[]): number {
+  let best = 0;
+  for (let q = 0; q < 4; q++) {
+    let n = 0;
+    for (const it of items) if (partMask(it.part) & (1 << q)) n += it.perWeek;
+    best = Math.max(best, n);
+  }
+  return best;
+}
+
+/** sameDayOk を区分ごとに確かめる（A週の授業とB週の授業は、同じ日にあっても2回とは数えない）。 */
+export function sameDayOkByPart(entries: { id: string; period: number; mask: number }[], hasDoubles: (id: string) => boolean): boolean {
+  if (entries.length <= 1) return true;
+  for (let q = 0; q < 4; q++) {
+    const sub = entries.filter((e) => e.mask & (1 << q));
+    if (!sameDayOk(sub, hasDoubles)) return false;
+  }
+  return true;
 }

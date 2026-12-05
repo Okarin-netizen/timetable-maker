@@ -51,6 +51,11 @@ export function describeSoft(v: SoftViolation, data: SchoolData): string {
       return `${teacher?.name}：${day}の「できれば空けたいコマ」に授業が${v.amount}コマ`;
     case 'avoidPeriod':
       return `${lessonName}：${day}に「入れない時限」の授業が${v.amount}コマ`;
+    case 'avoidDay':
+      return `${lessonName}：「入れない曜日」の${day}に授業が${v.amount}コマ`;
+    case 'pack':
+      if (v.single) return `${teacher?.name}：${day}は授業が1コマだけ`;
+      return `${teacher?.name}：${day}は授業の間に空きコマが${v.amount}つ`;
   }
 }
 
@@ -62,6 +67,8 @@ export const SOFT_LABEL: Record<SoftKind, string> = {
   prefer: '教科の午前・午後',
   teacherOff: '教員のできれば空けたいコマ',
   avoidPeriod: '教科を入れない時限',
+  avoidDay: '教科を入れない曜日',
+  pack: '授業を詰める先生',
 };
 
 export const SOFT_KINDS = Object.keys(SOFT_LABEL) as SoftKind[];

@@ -27,6 +27,8 @@ export interface Subject {
   prefer?: 'am' | 'pm';
   /** できれば入れない時限（0始まり。例：6限に体育を入れない）。 */
   avoidPeriods?: number[];
+  /** できれば入れない曜日（0始まり。例：祝日で減る月曜に週1の教科を入れない）。 */
+  avoidDays?: number[];
 }
 
 /** 特別教室（理科室、音楽室、体育館など）。同じ時限に使える授業の数に上限がある。 */
@@ -54,6 +56,10 @@ export interface SoftRules {
   teacherOff: { on: boolean; importance: Importance };
   /** 教科ごとの「入れない時限」を守る。 */
   avoidPeriod: { on: boolean; importance: Importance };
+  /** 教科ごとの「入れない曜日」を守る。 */
+  avoidDay: { on: boolean; importance: Importance };
+  /** 「授業を詰める」にした教員（非常勤など）の、授業の間の空きコマと、授業が1コマだけの日を減らす。 */
+  pack: { on: boolean; importance: Importance };
 }
 
 export const DEFAULT_SOFT: SoftRules = {
@@ -63,6 +69,8 @@ export const DEFAULT_SOFT: SoftRules = {
   prefer: { on: true, amPeriods: 4, importance: 'mid' },
   teacherOff: { on: true, importance: 'mid' },
   avoidPeriod: { on: true, importance: 'high' },
+  avoidDay: { on: true, importance: 'mid' },
+  pack: { on: true, importance: 'mid' },
 };
 
 export type ClassKind = 'regular' | 'special';
@@ -90,7 +98,16 @@ export interface Teacher {
   preferOff?: string[];
   /** 非常勤などのメモ。 */
   note?: string;
+  /** 授業を詰める（来る日の空きコマと、授業が1コマだけの日を減らす。非常勤の先生など）。 */
+  pack?: boolean;
 }
+
+/**
+ * 隔週・前期後期の授業。毎週行う授業は持たない。
+ * weekA / weekB：隔週（A週・B週）。term1 / term2：前期だけ・後期だけ。
+ * A週の授業とB週の授業（前期と後期）は、同じクラス・同じ教員でも同じコマに入れられる。
+ */
+export type LessonPart = 'weekA' | 'weekB' | 'term1' | 'term2';
 
 /**
  * 授業。1つの授業に複数のクラスと複数の教員を持たせられる
@@ -113,6 +130,8 @@ export interface Lesson {
   roomId?: string;
   /** 2時間続きにする回数。週の回数のうち、この数×2コマが2時間続きになる。 */
   doubles?: number;
+  /** 隔週・前期後期。なければ毎週。 */
+  part?: LessonPart;
 }
 
 /** 会議など、クラスのない教員だけのコマ（運営、生指、教相など）。 */
