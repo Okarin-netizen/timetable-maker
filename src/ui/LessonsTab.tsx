@@ -204,7 +204,7 @@ export function LessonsTab({ data, update }: TabProps) {
         )}
         {pasting && <PastePanel kind="lessons" data={data} update={update} onClose={() => setPasting(false)} />}
         <p className="hint">
-          合同体育や技術・家庭のように、1つの授業に複数のクラスと教員を入れられます。学年一斉の総合や学活は、学年のクラスと担任全員を選んでください。「固定・その他」で、コマの固定のほか、全体表にクラス名の代わりに出す記号（例：C001）も決められます。交流授業は、通常学級の授業に特別支援学級も加えると、同じ時間にそろいます。
+          合同体育・技術家庭などは、1つの授業に複数のクラスと教員を入れます。学年一斉の総合・学活は、学年のクラスと担任全員を選びます。交流授業は、通常学級の授業に特別支援学級も加えます。「固定・その他」で、コマの固定と全体表に出す記号（例：C001）を決めます。
         </p>
       <TableScroll>
       <table className="grid-table">

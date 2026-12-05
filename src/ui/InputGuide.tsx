@@ -1,4 +1,5 @@
 // はじめての入力の案内。基本設定から自動作成までの画面の上に、その画面ですることと例を1つずつ出す。
+// 工程の一覧は左の目次と同じなのでここには出さない（ver0.11.1）。
 // 時間割ができるまでは出しておき、「案内を閉じる」で消せる（左下の「入力の案内を出す」でまた出せる）。
 import type { SchoolData } from '../model/types';
 import { GUIDE_STEPS } from './guideSteps';
@@ -13,29 +14,19 @@ export function InputGuide({ data, tab, onGo, onClose }: { data: SchoolData; tab
   return (
     <section className="input-guide no-print" aria-label="入力の案内">
       <div className="ig-head">
-        <strong>入力の案内</strong>
-        <ol className="ig-steps">
-          {GUIDE_STEPS.map((s) => (
-            <li key={s.tab} className={`${s.tab === tab ? 'on' : ''} ${s.done(data) && !s.optional ? 'done' : ''}`}>
-              <button type="button" onClick={() => onGo(s.tab)} title={s.label}>
-                {s.no}
-                <span className="ig-label">{s.label}</span>
-              </button>
-            </li>
-          ))}
-        </ol>
+        <strong>
+          {`${step.no}\u3000${step.label}ですること`}
+        </strong>
         <button type="button" className="link-btn ig-close" onClick={onClose}>
           案内を閉じる
         </button>
       </div>
       <p className="ig-todo">
-        <span className="ig-no">{step.no}</span>
         {step.todo}
         {step.optional && <span className="ig-opt">（なくてもかまいません）</span>}
       </p>
       <p className="ig-example">
-        <span>例</span>
-        {step.example}
+        例：{step.example}
       </p>
       <div className="ig-nav">
         {prev && (

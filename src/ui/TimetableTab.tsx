@@ -676,7 +676,7 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
             {sel ? (
               <>
                 <span className="edit-msg">
-                  <strong>{activityLabel(data, sel.id)}</strong>（{where(selBlock)}）を選んでいます。{selInputFixed ? '授業・会議の画面で固定したコマなので、ここでは動かせません。' : selLocked ? '固定しているので、動かすには固定を外してください。' : '動かしたい先のコマをクリックするか、ドラッグしてください。緑の枠はそのまま動かせる場所、青の枠は入れ替えになる場所です。薄いコマへ動かすと重なりができます。薄いコマにマウスを重ねると、その理由がここに出ます。'}
+                  <strong>{activityLabel(data, sel.id)}</strong>（{where(selBlock)}）を選んでいます。{selInputFixed ? '授業・会議の画面で固定したコマなので、ここでは動かせません。' : selLocked ? '固定しているので、動かすには固定を外してください。' : '動かす先のコマを押すか、ドラッグします。緑の枠はそのまま、青の枠は入れ替えで動かせます。薄いコマに重ねると、動かせない理由が出ます。'}
                 </span>
                 {hover && hoverWhy.length > 0 && (
                   <div className="move-why" role="note">
@@ -703,7 +703,7 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
                 </button>
               </>
             ) : (
-              <span className={`edit-msg ${notice?.bad ? 'bad' : ''}`}>{notice ? notice.text : 'コマをクリックすると、動かしたり固定したりできます。手で動かしたコマは自動で固定され、作り直しても残せます。'}</span>
+              <span className={`edit-msg ${notice?.bad ? 'bad' : ''}`}>{notice ? notice.text : 'コマを押すと、動かしたり固定したりできます。手で動かしたコマは固定され、作り直しても残ります。'}</span>
             )}
             <span className="spacer" />
             {nLocked > 0 && !sel && (

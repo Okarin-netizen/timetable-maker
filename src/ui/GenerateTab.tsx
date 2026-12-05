@@ -118,7 +118,7 @@ export function GenerateTab({ data, update, onShow, onGo }: TabProps & { onShow:
             </ol>
           </div>
         )}
-        {softOn.length > 0 && <p className="hint">そのうえで、できれば守る条件（{softOn.join('、')}）の違反をできるだけ減らします。</p>}
+        {softOn.length > 0 && <p className="hint">そのうえで、できれば守る条件（{softOn.join('、')}）をなるべく守ります。</p>}
         <div className="btn-row">
           <label className="inline">
             最長
@@ -148,7 +148,7 @@ export function GenerateTab({ data, update, onShow, onGo }: TabProps & { onShow:
             時間割の画面で固定した{nLocked}コマは動かさず、残りだけを作り直す
           </label>
         )}
-        {data.timetable && state.phase !== 'running' && <p className="hint">作り直すと、今の時間割は「作り直す前」の案として下の一覧に残ります。戻したいときは、案の一覧で「この案にする」を押してください。</p>}
+        {data.timetable && state.phase !== 'running' && <p className="hint">今の時間割は「作り直す前」の案として下に残ります。</p>}
 
         {state.phase === 'running' && (
           <div className="progress">
