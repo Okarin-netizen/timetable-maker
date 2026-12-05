@@ -151,7 +151,6 @@ export default function App() {
           {saveAge.text && (
             <p className={`save-age ${saveAge.warn ? 'warn' : ''}`} title="データはこのパソコンのブラウザの中にあります。ブラウザの履歴を消すと消えることがあるので、ときどき「ファイルに保存」してください">
               {saveAge.text}
-              {saveAge.warn && <strong>保存をおすすめします</strong>}
             </p>
           )}
           <button type="button" className="rail-btn" onClick={() => fileRef.current?.click()}>

@@ -758,7 +758,9 @@ select.subject-select {
   align-items: center;
   gap: 8px;
 }
+/* 棒グラフはやめ、数だけにする（ver0.11.1）。多いときは数の色で示す */
 .meter-bar {
+  display: none;
   width: 64px;
   height: 6px;
   border-radius: 0;
@@ -787,6 +789,9 @@ select.subject-select {
 }
 .meter.bad .meter-num {
   color: var(--bad);
+}
+.meter.high .meter-num {
+  color: var(--yellow-2);
 }
 .week-btn {
   display: inline-flex;
@@ -1007,7 +1012,6 @@ select.subject-select {
   background: var(--paper);
   color: var(--ink);
   border: 1px solid var(--line);
-  border-top: 3px double var(--board);
   border-radius: 3px;
   padding: 20px 24px;
   margin-bottom: 16px;
@@ -1018,19 +1022,17 @@ select.subject-select {
 }
 
 .rules {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 12px 0 16px;
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  column-gap: 40px;
+  row-gap: 2px;
+  margin: 8px 0 14px;
   padding: 0;
   list-style: none;
+  font-size: 13.5px;
 }
-.rules li {
-  border: 1px solid var(--line);
-  background: var(--panel);
-  border-radius: 2px;
-  padding: 1px 10px;
-  font-size: 12.5px;
+.rules li::before {
+  content: '・';
 }
 .progress {
   display: flex;
@@ -1064,13 +1066,17 @@ select.subject-select {
   background: var(--paper);
   color: var(--ink);
 }
-.result.ok {
-  border-color: #b9d3c1;
-  background: #f3f8f4;
-}
+/* 結果は枠の中にもう1つ箱を作らず、上の罫線で区切る */
+.result.ok,
 .result.bad {
-  border-color: #efc3b8;
-  background: var(--bad-soft);
+  border: 0;
+  border-top: 1px solid var(--rule);
+  border-radius: 0;
+  background: none;
+  padding: 12px 0 0;
+}
+.result.bad > p:first-child strong {
+  color: var(--bad);
 }
 .result p {
   margin: 0 0 8px;
@@ -2175,7 +2181,6 @@ tr.paste-bad .paste-msg {
 .welcome {
   background: var(--paper);
   border: 1px solid var(--line);
-  border-top: 3px double var(--board);
   border-radius: 3px;
   padding: 20px 24px 24px;
   margin-bottom: 24px;
@@ -2187,18 +2192,19 @@ tr.paste-bad .paste-msg {
 }
 .welcome-choices {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 16px;
+  border-top: 1px solid var(--line);
 }
 .welcome-choice {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: 15em minmax(0, 1fr);
+  align-items: baseline;
+  gap: 16px;
   text-align: left;
-  padding: 16px;
-  border: 1px solid var(--board-3);
-  border-radius: 3px;
-  background: var(--paper);
+  padding: 12px 8px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
   cursor: pointer;
   font: inherit;
   color: inherit;
@@ -2929,71 +2935,29 @@ input.search {
 
 /* ---------- 入力の案内（基本設定〜自動作成の上） ---------- */
 .input-guide {
-  border: 1px solid var(--rule);
-  border-radius: 3px;
-  background: var(--paper);
-  padding: 10px 14px 12px;
-  margin-bottom: 14px;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--line);
+  padding: 8px 0 10px;
+  margin-bottom: 16px;
   font-size: 13.5px;
 }
 .ig-head {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 12px;
-  flex-wrap: wrap;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--line);
 }
 .ig-head > strong {
   font-family: var(--mincho);
   font-size: 15px;
   color: var(--board);
 }
-.ig-steps {
-  display: flex;
-  gap: 4px;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  flex-wrap: wrap;
-}
-.ig-steps button {
-  padding: 2px 8px;
-  font-size: 12px;
-  border: 1px solid var(--line);
-  background: transparent;
-  border-radius: 3px;
-  color: var(--ink-2);
-}
-.ig-steps .ig-label {
-  margin-left: 4px;
-}
-.ig-steps li.done button {
-  color: var(--ok);
-  border-color: var(--ok);
-}
-.ig-steps li.done button::after {
-  content: ' 済';
-}
-.ig-steps li.on button {
-  color: #fff;
-  background: var(--board);
-  border-color: var(--board);
-}
 .ig-close {
   margin-left: auto;
   font-size: 12px;
 }
 .ig-todo {
-  margin: 10px 0 6px;
+  margin: 6px 0 2px;
   line-height: 1.7;
-}
-.ig-no {
-  display: inline-block;
-  font-family: var(--mincho);
-  font-weight: 700;
-  color: var(--board);
-  margin-right: 8px;
 }
 .ig-opt {
   color: var(--ink-2);
@@ -3001,15 +2965,6 @@ input.search {
 .ig-example {
   margin: 0 0 10px;
   color: var(--ink-2);
-}
-.ig-example > span {
-  display: inline-block;
-  border: 1px solid var(--shu);
-  color: var(--shu);
-  font-size: 11px;
-  padding: 0 5px;
-  margin-right: 8px;
-  border-radius: 2px;
 }
 .ig-nav {
   display: flex;
