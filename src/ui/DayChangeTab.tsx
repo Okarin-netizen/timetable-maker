@@ -120,7 +120,7 @@ export function DayChangeTab({ data, onGoGenerate }: { data: SchoolData; onGoGen
     <div className="tab-body day-change">
       <section className="card no-print">
         <h2>いない先生</h2>
-        <p className="hint">出張・年休などで授業ができない先生と時限を入れると、その日の授業を交換するか、補欠を入れるかの案を出します。時間割そのものは変わりません。</p>
+        <p className="hint">出張・年休などでいない先生と時限を入れると、その日の授業を交換するか、補欠を入れるかを選べます。もとの時間割は変わりません。</p>
         <div className="dc-when">
           <label className="field">
             <span>日付</span>
@@ -203,7 +203,7 @@ export function DayChangeTab({ data, onGoGenerate }: { data: SchoolData; onGoGen
           {result.lessons.length === 0 && absences.length > 0 && <p className="hint">いない時限に、その先生の授業はありません。</p>}
           {result.lessons.length > 0 && (
             <>
-              <p className="hint">授業ごとに選んでください。「交換」は同じクラスのその日のほかの授業と時限を入れ替えます（いない先生が戻っている時限に移ります）。「補欠」はその時限に空いている先生で、専科が同じ先生、その日の授業が少ない先生から並べています。</p>
+              <p className="hint">授業ごとに選んでください。「交換」は、同じクラスのその日のほかの授業と時限を入れ替えます（いない先生が戻っている時限へ移ります）。「補欠」には、その時限に空いている先生を、専科が同じ先生、その日の授業が少ない先生の順に並べています。</p>
               <table className="grid-table dc-list">
                 <thead>
                   <tr>

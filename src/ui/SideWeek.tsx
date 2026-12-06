@@ -9,7 +9,7 @@ import { cellKey } from './cells';
 import { overloaded } from '../model/rules';
 
 const STATE_TEXT: Record<TargetState, string> = {
-  ok: 'そのまま動かせます',
+  ok: '空いているので動かせます',
   swap: '入れ替えになります',
   bad: '重なりができます',
   none: '動かせません',
@@ -110,9 +110,9 @@ export function SideWeek({ data, idx, id, block, states, onMove, onHover, pendin
       {onMove && (
         <p className="side-week-legend">
           <span className="lg st-ok" />
-          そのまま <span className="lg st-swap" />
+          空いている <span className="lg st-swap" />
           入れ替え <span className="lg st-bad" />
-          重なる。押すと、動かす前のようすが上に出ます。
+          重なりができる。押すと、動かす前に上で確かめられます。
         </p>
       )}
     </section>

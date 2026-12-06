@@ -205,7 +205,7 @@ export function LessonsTab({ data, update }: TabProps) {
         )}
         {pasting && <PastePanel kind="lessons" data={data} update={update} onClose={() => setPasting(false)} />}
         <p className="hint">
-          合同体育・技術家庭などは、1つの授業に複数のクラスと教員を入れます。学年一斉の総合・学活は、学年のクラスと担任全員を選びます。交流授業は、通常学級の授業に特別支援学級も加えます。「固定・その他」で、コマの固定と全体表に出す記号（例：C001）を決めます。
+          合同体育・技術家庭などは、1つの授業に複数のクラスと教員を入れます。学年一斉の総合・学活は、学年のクラスと担任全員を選びます。交流授業は、通常学級の授業に特別支援学級も加えます。「固定・その他」を押すと、曜日と時限の固定などを決められます。
         </p>
       <TableScroll>
       <table className="grid-table">
@@ -218,13 +218,13 @@ export function LessonsTab({ data, update }: TabProps) {
               週<Help term="週">1週間にその授業が入る回数です。</Help>
             </th>
             <th className="num wrap-head" title="2時間続きにする回数">
-              2時間<br />続き<Help term="2時間続き">週の回数のうち、続けて2コマで行う回数です。例：週3回で1にすると、2時間続き1回と1時間1回になります。教科ごとにまとめて入れるときは、条件の画面の「続けて行う授業」を使います。</Help>
+              2時間<br />続き<Help term="2時間続き">週の回数のうち、2コマ続けて行う回数です。例：週3回で1にすると、2時間続き1回と1時間1回になります。教科ごとにまとめて入れるときは、条件の画面の「続けて行う授業」を使います。</Help>
             </th>
             <th className="wrap-head">
               特別<br />教室<Help term="特別教室">理科室・音楽室・体育館など、同じ時限に使える授業の数に限りがある場所です。基本設定で登録し、ここで選びます。</Help>
             </th>
             <th className="wrap-head">
-              固定・<br />その他<Help term="固定・その他">曜日と時限を決めておく「固定」と、全体表にクラス名の代わりに出す記号（例：C001。学年一斉の授業などで使います）、同じ日に2回入れてよいか、2クラスを2人の先生で入れ違いにするかを決めます。</Help>
+              固定・<br />その他<Help term="固定・その他">押すと、次のことを決められます。曜日と時限の固定／全体表でクラス名の代わりに出す記号（例：C001。学年一斉の授業など）／同じ日に2回入れてよいか／行う週（隔週・前期・後期）／2クラスを2人の先生で入れ違いにするか。</Help>
             </th>
             <th></th>
           </tr>
@@ -286,7 +286,7 @@ export function LessonsTab({ data, update }: TabProps) {
                 </td>
                 <td>
                   <button type="button" className={`link ${openId === l.id ? 'active' : ''}`} onClick={() => setOpenId(openId === l.id ? null : l.id)}>
-                    {[l.part ? PART_LABEL[l.part].long : '', l.fixed.length ? `固定：${slotsLabel(data.settings, l.fixed)}` : '固定なし', l.code ? `記号${l.code}` : '', l.allowSameDay ? '同日可' : '', l.rotate ? '入れ違い' : '']
+                    {[l.part ? PART_LABEL[l.part].long : '', l.fixed.length ? `固定：${slotsLabel(data.settings, l.fixed)}` : '固定なし', l.code ? `記号${l.code}` : '', l.allowSameDay ? '1日2回可' : '', l.rotate ? '入れ違い' : '']
                       .filter(Boolean)
                       .map((t, i) => (
                         <span key={i} className="extra-line">

@@ -72,7 +72,7 @@ export function TeachersTab({ data, update }: TabProps) {
     <div className="tab-body">
       <div className="toolbar">
         <p className="hint">
-          全体表はこの並び順で、「学年団」が変わるところに太線が入ります。来ない時間は「勤務」の欄を押し、そのコマを押して×を付けてください。
+          全体表はこの順に並び、「学年団」が変わるところに太線が入ります。来ない時間は「勤務」の欄を押し、そのコマを押して×を付けてください。
         </p>
         <input type="search" className="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="氏名・教科・学年団で探す" aria-label="教員を探す" />
         <button type="button" onClick={sortTeachers} title="学年団の今の並びを保ったまま、学年団の中を教科順に並べ替えます">
@@ -104,16 +104,16 @@ export function TeachersTab({ data, update }: TabProps) {
               学年団<Help term="学年団">全体表で同じ学年団の教員がまとまり、学年団が変わるところに太線が入ります。例：1学年、2学年、管理職。</Help>
             </th>
             <th>
-              専科<Help term="専科">その教員が受け持つ教科です。授業の画面で担当教員を選ぶときの目安になります。</Help>
+              専科<Help term="専科">その教員が教える教科です。授業の画面で担当を選ぶときや、「学年でまとめて作る」で担当を仮に入れるときに使います。</Help>
             </th>
             <th>
               担任<Help term="担任">クラスの画面で決めた、担任をしているクラスです。</Help>
             </th>
             <th>
-              担当コマ<Help term="担当コマ">授業と会議で受け持つ週のコマ数／勤務しているコマ数です。右の数を超えると時間割が組めません。</Help>
+              担当コマ<Help term="担当コマ">授業と会議で受け持つ週のコマ数／勤務できるコマ数です。左の数が右の数を超えると、時間割が組めません。</Help>
             </th>
             <th>
-              勤務<Help term="勤務">押すと曜日×時限の表が開きます。×は勤務時間外で、授業も会議も入りません。△は「できれば授業を入れたくないコマ」です。</Help>
+              勤務<Help term="勤務">押すと1週間の表が開きます。×のコマは勤務時間外で、授業も会議も入りません。△のコマは、できれば授業を入れたくないコマです。</Help>
             </th>
             <th>メモ（非常勤など）</th>
             <th></th>
@@ -181,7 +181,7 @@ export function TeachersTab({ data, update }: TabProps) {
                     <button type="button" className={`week-btn ${openId === t.id ? 'active' : ''}`} onClick={() => setOpenId(openId === t.id ? null : t.id)} aria-expanded={openId === t.id}>
                       <MiniWeek settings={data.settings} off={t.unavailable} />
                       <span>
-                        {t.unavailable.length ? `${t.unavailable.length}コマ不在` : '全日'}
+                        {t.unavailable.length ? `×${t.unavailable.length}コマ` : '全コマ勤務'}
                         {t.preferOff?.length ? `・△${t.preferOff.length}` : ''}
                         {t.pack && <small className="pack-mark">授業を詰める</small>}
                       </span>
@@ -213,7 +213,7 @@ export function TeachersTab({ data, update }: TabProps) {
                             selected={new Set(t.preferOff ?? [])}
                             tone="prefer"
                             title="できれば空けたいコマ（△）"
-                            legend="研修日など、できれば授業を入れたくないコマです。条件の画面で重要度を決めます"
+                            legend="研修日など、できれば授業を入れたくないコマです。押すと △ が付きます。条件の画面で優先度を決めます"
                             onToggle={(k) => {
                               const cur = t.preferOff ?? [];
                               set(t.id, { preferOff: cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k] });
@@ -221,9 +221,9 @@ export function TeachersTab({ data, update }: TabProps) {
                           />
                         </div>
                         <div className="detail-actions">
-                          <label className="inline pack-check" title="条件の画面の「授業を詰める先生」で、重要度を決めます">
+                          <label className="inline pack-check" title="条件の画面の「授業を詰める先生」で、優先度を決めます">
                             <input type="checkbox" checked={!!t.pack} onChange={(e) => set(t.id, { pack: e.target.checked || undefined })} />
-                            授業を詰める（空きコマと、1コマだけの日を減らす。非常勤の先生など）
+                            授業を詰める（空きコマと、授業が1コマだけの日を減らす。非常勤の先生など）
                           </label>
                           {data.settings.days.map((d, di) => {
                             const keys = Array.from({ length: data.settings.periodsPerDay[di] }, (_, p) => `${di}-${p}`);

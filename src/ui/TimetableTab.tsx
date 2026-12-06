@@ -82,7 +82,7 @@ export function TimetableTab({ data, update, onGoGenerate }: { data: SchoolData;
       if (view === 'teacher') setTeacherId(v.resourceId);
       setSel(null);
       setFocus({ teacherId: v.resourceId, days: [v.day] });
-      setNotice({ text: `${data.teachers.find((t) => t.id === v.resourceId)?.name ?? ''}の${dayName}の授業を枠で示しました。動かしたいコマを押してください。` });
+      setNotice({ text: `${data.teachers.find((t) => t.id === v.resourceId)?.name ?? ''}の${dayName}の授業を枠で示しました。動かすときは、そのコマを押してください。` });
       return;
     }
     const days = v.kind === 'spread' ? [v.day, v.day + 1] : [v.day];
@@ -148,8 +148,8 @@ export function TimetableTab({ data, update, onGoGenerate }: { data: SchoolData;
     }
     const mine = c.steps.find((st) => st.id === sel.id);
     const nMoved = c.steps.reduce((a, st) => a + st.to.length, 0);
-    const text = `玉突きで${c.steps.length}つ動かし、${activityLabel(data, sel.id)}を${where(mine?.to ?? [c.target])}に置きました（${c.steps.filter((st) => st.id !== sel.id).map((st) => `${activityLabel(data, st.id)}は${where(st.to)}へ`).join('、')}）。動いた${nMoved}コマはすべて固定しました。`;
-    commit({ ...tt, placements: c.placements, locked }, text, false, `玉突きで${activityLabel(data, sel.id)}を${where(mine?.to ?? [c.target])}へ`);
+    const text = `${c.steps.length}コマを順にずらして、${activityLabel(data, sel.id)}を${where(mine?.to ?? [c.target])}に置きました（${c.steps.filter((st) => st.id !== sel.id).map((st) => `${activityLabel(data, st.id)}は${where(st.to)}へ`).join('、')}）。動いた${nMoved}コマはすべて固定しました。`;
+    commit({ ...tt, placements: c.placements, locked }, text, false, `ずらして${activityLabel(data, sel.id)}を${where(mine?.to ?? [c.target])}へ`);
     setMoved(new Set(c.steps.flatMap((st) => st.to.map((p) => `${st.id}|${slotKey(p)}`))));
     setSel(null);
   };
@@ -247,7 +247,7 @@ export function TimetableTab({ data, update, onGoGenerate }: { data: SchoolData;
     }
     let text = `${activityLabel(data, sel.id)}を${where(selBlock)}から${where(r.to)}へ動かし、固定しました。`;
     if (r.swapped) text += `入れ替えで、${activityLabel(data, r.swapped.id)}は${where(r.swapped.to)}へ移り、こちらも固定しました。`;
-    if (after > before) text += `重なりが${after - before}か所増えました（赤い太枠）。理由：${why.join('。')}。`;
+    if (after > before) text += `重なりが${after - before}か所増えました（赤い太枠）。${why.join('。')}。`;
     else if (after < before) text += `重なりが${before - after}か所減りました。`;
     text += '動いたコマは点線の枠で示しています。';
     const label = r.swapped ? `${activityLabel(data, sel.id)}と${activityLabel(data, r.swapped.id)}の入れ替え` : `${activityLabel(data, sel.id)}を${where(r.to)}へ`;
@@ -430,7 +430,7 @@ export function TimetableTab({ data, update, onGoGenerate }: { data: SchoolData;
         )}
         {view === 'teacher' && !allTeachers && (
           <>
-            <label className="inline" title="印刷した時間割の下に、本人の確認の印と、直してほしいところを書く欄を付けます">
+            <label className="inline" title="印刷した時間割の下に、本人の確認印と、直してほしいところを書く欄を付けます">
               <input type="checkbox" checked={confirmBox} onChange={(e) => setConfirmBox(e.target.checked)} />
               確認欄を付ける
             </label>
@@ -442,13 +442,13 @@ export function TimetableTab({ data, update, onGoGenerate }: { data: SchoolData;
         )}
         <span className="spacer" />
         {(view === 'overview' || view === 'classes') && (
-          <label className="inline">
+          <label className="inline" title="表の行の高さを詰めて、1画面に多くの行を出します">
             <input type="checkbox" checked={dense} onChange={(e) => setDense(e.target.checked)} />
             行を詰める
           </label>
         )}
         {(view === 'overview' || view === 'classes') && (
-          <label className="inline" title="印刷するとき、表をA3横の用紙1枚に収めます。外すと、字を大きくして2枚以上に分けます">
+          <label className="inline" title="A3横の用紙1枚に収めて印刷します。印を外すと、字を大きくして2枚以上に分けます">
             <input type="checkbox" checked={fitOne} onChange={(e) => setFitOne(e.target.checked)} />
             A3の1枚に印刷
           </label>
@@ -707,7 +707,7 @@ export function TimetableTab({ data, update, onGoGenerate }: { data: SchoolData;
             <li><i className="lg lg-sel" />選んだコマ</li>
             <li><i className="lg lg-pending" />動かす先</li>
             <li><i className="lg lg-moved" />直前に動いたコマ</li>
-            <li><i className="lg lg-focus" />条件の一覧から選んだコマ</li>
+            <li><i className="lg lg-focus" />「守れなかった条件」から選んだコマ</li>
           </ul>
         </div>
         <aside className="tt-side no-print" aria-label="手直し">
@@ -725,13 +725,13 @@ export function TimetableTab({ data, update, onGoGenerate }: { data: SchoolData;
               <span className="k">重なり</span>
               <span className="v">
                 {conflicts.length > 0 ? (
-                  <span className="stamp" title="必ず守る条件（先生やクラスが同じ時限に2つ入らない など）に反しているところの数">
+                  <span className="stamp" title="重なり（同じ先生やクラスに同じ時限の授業が2つある など、必ず守る条件を守れていない所）の数">
                     {conflicts.length}
                     <br />
-                    件
+                    か所
                   </span>
                 ) : (
-                  <span className="stamp" title="必ず守る条件（先生やクラスが同じ時限に2つ入らない など）はすべて満たしています">
+                  <span className="stamp" title="重なりはありません（必ず守る条件はすべて守れています）">
                     なし
                   </span>
                 )}
@@ -756,7 +756,7 @@ export function TimetableTab({ data, update, onGoGenerate }: { data: SchoolData;
             {sel ? (
               <>
                 <span className="edit-msg">
-                  <strong>{activityLabel(data, sel.id)}</strong>（{where(selBlock)}）を選んでいます。{selInputFixed ? '授業・会議の画面で固定したコマなので、ここでは動かせません。' : selLocked ? '固定しているので、動かすには固定を外してください。' : pending ? '' : '動かしたい先のコマを押してください（緑の枠＝空いている先、青の枠＝入れ替えられる先）。押してもすぐには動かず、ここで確かめてから動かします。'}
+                  <strong>{activityLabel(data, sel.id)}</strong>（{where(selBlock)}）を選んでいます。{selInputFixed ? '授業・会議の画面で固定したコマなので、ここでは動かせません。' : selLocked ? '固定しています。動かすには、先に固定を外してください。' : pending ? '' : '動かす先のコマを押してください（緑の枠＝空いている、青の枠＝入れ替えられる）。押すと、動かす前にここで確かめられます。'}
                 </span>
                 {pending && preview && <MovePlan data={data} sel={sel} selBlock={selBlock} pending={pending} preview={preview} conflictsNow={conflicts.length} softNow={softList.length} where={where} onMove={() => moveTo(pending.pos)} onCancel={() => setPending(null)} onPickOther={(e) => setSel({ id: e.id, pos: pending.pos })} />}
                 {!pending && hover && hoverWhy.length > 0 && (
@@ -775,8 +775,8 @@ export function TimetableTab({ data, update, onGoGenerate }: { data: SchoolData;
                   </button>
                 )}
                 {!pending && !selInputFixed && !selLocked && (
-                  <button type="button" onClick={findChains} disabled={chains?.list === null} title="そのままでは重なりができる先へ、ほかのコマを順に動かして置く手順を探します">
-                    玉突きの候補を探す
+                  <button type="button" onClick={findChains} disabled={chains?.list === null} title="重なりができる先へ置くために、ほかのコマを順にずらす案を探します">
+                    ほかのコマをずらす案を探す
                   </button>
                 )}
                 {!pending && (
@@ -786,7 +786,7 @@ export function TimetableTab({ data, update, onGoGenerate }: { data: SchoolData;
                 )}
               </>
             ) : (
-              <span className={`edit-msg ${notice?.bad ? 'bad' : ''}`}>{notice ? notice.text : 'コマを押すと、動かしたり固定したりできます。手で動かしたコマは固定され、作り直しても残ります。'}</span>
+              <span className={`edit-msg ${notice?.bad ? 'bad' : ''}`}>{notice ? notice.text : 'コマを押すと、動かしたり固定したりできます。手で動かしたコマは固定され、「残りだけを作り直す」でも動きません。'}</span>
             )}
             <span className="spacer" />
             {nLocked > 0 && !sel && !askUnlockAll && (
@@ -796,7 +796,7 @@ export function TimetableTab({ data, update, onGoGenerate }: { data: SchoolData;
             )}
             {nLocked > 0 && !sel && askUnlockAll && (
               <div className="ask-row" role="group" aria-label="固定をすべて外すかの確かめ">
-                <span>手で動かしたコマも含め、固定した{nLocked}コマをすべて外します。「残りだけを作り直す」で置き直されるようになります。</span>
+                <span>手で動かしたコマも含め、固定した{nLocked}コマをすべて外します。外したコマは、次に作り直すと置き直されます。</span>
                 <button type="button" onClick={() => tt && commit({ ...tt, locked: {} }, `固定していた${nLocked}コマをすべて外しました。`, false, `固定${nLocked}コマをすべて外す`)}>
                   すべて外す
                 </button>
@@ -844,13 +844,13 @@ export function TimetableTab({ data, update, onGoGenerate }: { data: SchoolData;
             />
           )}
           {sel && chains && chains.key === selKey && (
-            <div className="chains no-print" role="region" aria-label="玉突きの候補">
+            <div className="chains no-print" role="region" aria-label="ほかのコマをずらす案">
               {chains.list === null && <p className="hint">探しています…</p>}
-              {chains.list?.length === 0 && <p className="hint">重なりを増やさずに動かせる手順は見つかりませんでした。緑・青の枠の場所へ動かすか、固定を外して「残りだけを作り直す」を試してください。</p>}
+              {chains.list?.length === 0 && <p className="hint">重なりを増やさずに置ける案は見つかりませんでした。緑・青の枠の場所へ動かすか、固定を外して自動作成の「残りだけを作り直す」を試してください。</p>}
               {chains.list && chains.list.length > 0 && (
                 <>
                   <p className="hint">
-                    そのままでは重なりができる先へ、ほかのコマを順に動かして置く手順です。動かした後に、できれば守る条件で守れないところが少ない順（重要度の高い条件を重く見ます）に並べています。今は{softList.length}か所です。
+                    ほかのコマを順にずらして置く案です。動かした後の「守れなかった条件」が少ない順に並べています（今は{softList.length}か所）。
                   </p>
                   <ul>
                     {chains.list.map((c, i) => (
@@ -860,7 +860,7 @@ export function TimetableTab({ data, update, onGoGenerate }: { data: SchoolData;
                         </button>
                         <span>
                           {c.steps.map((st) => `${activityLabel(data, st.id)} ${where(st.from)}→${where(st.to)}`).join('、')}
-                          <small>（守れないところ {c.count}か所{c.count !== softList.length ? `、今より${c.count < softList.length ? `${softList.length - c.count}か所少ない` : `${c.count - softList.length}か所多い`}` : ''}）</small>
+                          <small>（守れなかった条件 {c.count}か所{c.count !== softList.length ? `、今より${c.count < softList.length ? `${softList.length - c.count}か所少ない` : `${c.count - softList.length}か所多い`}` : ''}）</small>
                         </span>
                       </li>
                     ))}
@@ -876,7 +876,7 @@ export function TimetableTab({ data, update, onGoGenerate }: { data: SchoolData;
           )}
           {conflicts.length > 0 && (
             <details className="issues error no-print">
-              <summary>必ず守る条件に反しているところが{conflicts.length}か所あります（赤い太枠のコマ）</summary>
+              <summary>重なりが{conflicts.length}か所あります（赤い太枠のコマ）</summary>
               <ul>
                 {conflicts.slice(0, 50).map((c, i) => (
                   <li key={i}>{describeConflict(c, data)}</li>
@@ -897,7 +897,7 @@ export function TimetableTab({ data, update, onGoGenerate }: { data: SchoolData;
               </select>
               {compareDraft && (
                 <p className="hint">
-                  {cmpCount === 0 ? `「${compareDraft.name}」と今の時間割は同じです。` : `「${compareDraft.name}」と比べて、置き場所が違うコマが${cmpCount}コマあります。黄色の印のコマが違うところです（コマに重ねると、その案での中身が出ます）。`}
+                  {cmpCount === 0 ? `「${compareDraft.name}」と今の時間割は同じです。` : `「${compareDraft.name}」と置き場所が違うコマが${cmpCount}コマあります（黄色の印）。コマにマウスを重ねると、その案での中身が出ます。`}
                 </p>
               )}
             </section>
@@ -1006,7 +1006,7 @@ function MovePlan({
           <li>重なりが{before - after}か所減ります（今{conflictsNow}か所）。</li>
         ) : null}
         <li>
-          できれば守る条件で守れないところ：今{softNow}か所 → {softAfter}か所
+          守れなかった条件：今{softNow}か所 → {softAfter}か所
         </li>
         <li className="note">{r.swapped ? '動いた2つのコマは' : '動かしたコマは'}固定されます。あとから「元に戻す」で戻せます。</li>
       </ul>

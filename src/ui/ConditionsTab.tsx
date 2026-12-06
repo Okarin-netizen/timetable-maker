@@ -14,7 +14,7 @@ const IMPORTANCE: [Importance, string][] = [
 
 function ImportancePick({ value, onChange, disabled, label }: { value: Importance; onChange: (v: Importance) => void; disabled: boolean; label: string }) {
   return (
-    <span className="toggle" role="group" aria-label={`${label}の重要度`}>
+    <span className="toggle" role="group" aria-label={`${label}の優先度`}>
       {IMPORTANCE.map(([k, v]) => (
         <button type="button" key={k} className={value === k ? 'on' : ''} aria-pressed={value === k} disabled={disabled} onClick={() => onChange(k)}>
           {v}
@@ -38,7 +38,7 @@ function CondRow({ title, desc, on, importance, onToggle, onImportance, children
         {children}
       </div>
       <div className="cond-imp">
-        <span className="cond-imp-label">重要度</span>
+        <span className="cond-imp-label">優先度</span>
         <ImportancePick label={title} value={importance} disabled={!on} onChange={onImportance} />
       </div>
     </div>
@@ -71,7 +71,7 @@ export function ConditionsTab(props: TabProps) {
       <section className="card">
         <h2>できれば守る条件</h2>
         <p className="hint">
-          必ず守る条件の次に、なるべく守ります。全部は守れないことがあるので、重要度で優先を決めます。「高」にした条件ほど先に守ります。迷ったら「中」のままでかまいません。
+          時間割を作るとき、なるべく守ります。全部は守れないことがあるので、優先度「高」の条件から先に守ります。迷ったら「中」のままでかまいません。
         </p>
         <div className="cond-list">
           <CondRow {...rowProps('maxPerDay')} title="教員の1日の授業数" desc="1日に受け持つ授業がこの数を超えないようにします。会議は数えません。">
@@ -118,7 +118,7 @@ export function ConditionsTab(props: TabProps) {
           <CondRow {...rowProps('teacherOff')} title="教員のできれば空けたいコマ" desc="教員の画面の「勤務」で△を付けたコマ（研修日の午後など）に、授業をできるだけ入れないようにします。会議は入れます。">
             <p className="hint">{teachersWithOff ? `${teachersWithOff}名の教員に△のコマがあります。` : 'まだ△を付けた教員はいません。教員の画面で「勤務」の欄を押して付けてください。'}</p>
           </CondRow>
-          <CondRow {...rowProps('avoidPeriod')} title="教科を入れない時限" desc="教科ごとに、できるだけ入れない時限を選びます（例：6時限目に保健体育を入れない）。重要度「高」にすると、ほとんど入らなくなります。">
+          <CondRow {...rowProps('avoidPeriod')} title="教科を入れない時限" desc="教科ごとに、できるだけ入れない時限を選びます（例：6時限目に保健体育を入れない）。優先度を「高」にすると、ほとんど入らなくなります。">
             <div className="avoid-grid" role="table" aria-label="教科を入れない時限">
               {data.subjects.map((x) => (
                 <div key={x.id} className="avoid-row" role="row">
@@ -152,7 +152,7 @@ export function ConditionsTab(props: TabProps) {
                 </div>
               ))}
             </div>
-            <p className="hint">押した時限（色の付いた数字）には、その教科をできるだけ入れません。</p>
+            <p className="hint">押した時限（色の付いた数字）には、その教科をできるだけ入れません。もう一度押すと元に戻ります。</p>
           </CondRow>
           <CondRow
             on={cond('avoidDay').on}
@@ -195,7 +195,7 @@ export function ConditionsTab(props: TabProps) {
                 </div>
               ))}
             </div>
-            <p className="hint">押した曜日（色の付いた字）には、その教科をできるだけ入れません。</p>
+            <p className="hint">押した曜日（色の付いた字）には、その教科をできるだけ入れません。もう一度押すと元に戻ります。</p>
           </CondRow>
           <CondRow
             on={cond('pack').on}
@@ -203,7 +203,7 @@ export function ConditionsTab(props: TabProps) {
             onToggle={(on) => update((d) => ({ ...d, soft: { ...d.soft, pack: { ...cond('pack'), on } } }))}
             onImportance={(v) => update((d) => ({ ...d, soft: { ...d.soft, pack: { ...cond('pack'), importance: v } } }))}
             title="授業を詰める先生"
-            desc="選んだ先生（非常勤の先生など）の授業を、来る日の中で続けて入れます。授業と授業の間の空きコマと、授業が1コマだけの日をできるだけ減らします。来られない曜日は、教員の画面の「勤務」で斜線にしてください。"
+            desc="選んだ先生（非常勤の先生など）の授業を、来る日の中で続けて入れます。授業と授業の間の空きコマと、授業が1コマだけの日をできるだけ減らします。来られない曜日は、教員の画面の「勤務」で×を付けてください。"
           >
             <div className="pack-pick">
               <MultiPick
@@ -213,27 +213,27 @@ export function ConditionsTab(props: TabProps) {
                 placeholder="先生を選ぶ"
               />
             </div>
-            <p className="hint">{packIds.length ? `${packIds.length}名の先生の授業を詰めます。教員の画面の「勤務」でも選べます。` : 'まだ選んだ先生はいません。'}</p>
+            <p className="hint">{packIds.length ? `${packIds.length}名の先生の授業を詰めます。教員の画面の「勤務」の欄でも選べます。` : 'まだ選んだ先生はいません。'}</p>
           </CondRow>
         </div>
       </section>
 
       <section className="card">
         <h2>必ず守る条件</h2>
-        <p className="hint">次の条件は、いつも守ります。守れないときは、自動作成の結果に「重なり」として出ます。</p>
+        <p className="hint">次の条件は、いつも守ります。守れなかった所は「重なり」と呼び、時間割に赤い太枠で出ます。</p>
         <ul className="must-list">
           <li>教員とクラスが同じ時限に重ならない</li>
           <li>勤務時間外のコマに入れない</li>
           <li>固定したコマを守る</li>
-          <li>同じ教科を1日に2回入れない（授業の画面で「同日可」にしたものを除く）</li>
+          <li>同じ教科を1日に2回入れない（授業の画面で「同じ日に2回以上入れてよい」にしたものを除く）</li>
           <li>会議の参加者に、同じ時限の授業を入れない</li>
-          <li>特別教室を、同じ時限に使える数より多く使わない（{roomLessons ? `${roomLessons}件の授業が特別教室を使います` : '特別教室は基本設定で登録します'}）</li>
+          <li>特別教室を、同じ時限に使える数より多く使わない（{roomLessons ? `${roomLessons}件の授業が特別教室を使います` : '特別教室は基本設定で入れます'}）</li>
           <li>
             2時間続きの授業は、同じ日の続いた2コマに置く（{doubleLessons ? `${doubleLessons}件の授業にあります` : 'この画面の上か、授業の画面で回数を入れます'}）
             {data.settings.lunchAfter ? `。${data.settings.lunchAfter}時限目と${data.settings.lunchAfter + 1}時限目の間の昼休みはまたがない` : ''}
           </li>
         </ul>
-        {partLessons > 0 && <p className="hint">隔週（A週・B週）と前期・後期の授業が{partLessons}件あります。A週とB週、前期と後期の授業は、同じクラス・同じ先生でも同じコマに入れてよいものとして扱います。</p>}
+        {partLessons > 0 && <p className="hint">隔週（A週・B週）と前期・後期の授業が{partLessons}件あります。A週とB週、前期と後期の授業は、同じクラス・同じ先生でも同じコマに入れられます。</p>}
       </section>
     </div>
   );

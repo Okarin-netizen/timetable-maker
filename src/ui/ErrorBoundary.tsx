@@ -19,7 +19,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
   }
 
   private startOver = () => {
-    if (!confirm('ブラウザ内に保存してあるデータを消して、空の状態から始めます。先に「データをファイルに退避する」で保存しておくことをすすめます。続けますか。')) return;
+    if (!confirm('このブラウザに保存してあるデータを消して、空の状態から始めます。先に「データをファイルに保存する」で保存しておいてください。続けますか。')) return;
     clearLocal();
     location.reload();
   };
@@ -30,14 +30,14 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
     return (
       <main className="crash card">
         <h1>画面を表示できませんでした</h1>
-        <p>思わぬ誤りが起きました。もう一度開き直すと直ることがあります。直らないときは、データをファイルに退避してから、空の状態で始め、退避したファイル（または前に保存したファイル）を開き直してください。</p>
-        <p className="hint">誤りの内容：{error.message}</p>
+        <p>思わぬエラーが起きました。「開き直す」で直ることがあります。直らないときは、次の順にしてください。1.「データをファイルに保存する」 2.「空の状態で始める」 3. 左下の「ファイルを開く」で、1. のファイル（または前に保存したファイル）を開く。</p>
+        <p className="hint">エラーの内容：{error.message}</p>
         <div className="btn-row">
           <button type="button" className="primary" onClick={() => location.reload()}>
             開き直す
           </button>
-          <button type="button" onClick={() => downloadRawLocal() || alert('ブラウザ内に保存してあるデータはありません。')}>
-            データをファイルに退避する
+          <button type="button" onClick={() => downloadRawLocal() || alert('このブラウザに保存してあるデータはありません。')}>
+            データをファイルに保存する
           </button>
           <button type="button" onClick={this.startOver}>
             空の状態で始める
