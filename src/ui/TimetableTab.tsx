@@ -454,8 +454,13 @@ export function TimetableTab({ data, update }: { data: SchoolData; update: Updat
                     return (
                       <tr key={t.id} className={span && i > 0 ? 'group-start' : ''}>
                         {span && (
-                          <th rowSpan={span} className="group-col">
-                            {t.group}
+                          <th rowSpan={span} className="group-col" aria-label={t.group}>
+                            {/* 縦書き（writing-mode）は字体によって字が重なるので、1字ずつ縦に積む */}
+                            {Array.from(t.group ?? '').map((ch, j) => (
+                              <span key={j} aria-hidden>
+                                {ch}
+                              </span>
+                            ))}
                           </th>
                         )}
                         <th className="name-col">{t.name}</th>
