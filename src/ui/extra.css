@@ -599,3 +599,27 @@ select.teacher-pick {
   color: var(--ink-2);
   line-height: 1.2;
 }
+
+/* ---------- 続けて行う授業（2時間続き） ---------- */
+.dbl-mixed {
+  white-space: nowrap;
+  margin-left: 4px;
+  color: var(--ink-2, #555);
+  font-size: 12px;
+}
+.dbl-lunch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  align-items: center;
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-2);
+}
+.dbl-grid {
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  gap: 6px 28px;
+}
+.dbl-grid select {
+  width: 10.5em;
+}
