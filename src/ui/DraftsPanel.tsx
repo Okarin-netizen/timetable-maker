@@ -29,7 +29,7 @@ export function DraftsPanel({ data, update }: { data: SchoolData; update: Update
     <section className="card drafts">
       <h2>案（作った時間割を残して比べる）</h2>
       <p className="hint">
-        作った時間割を「案」として残しておくと、あとで比べたり戻したりできます。作り直す前の時間割は、自動で「作り直す前」の案として残ります（自動の案は新しい5つまで）。案はファイルに保存したときにも一緒に入ります。
+        作った時間割を「案」として残すと、あとで比べたり戻したりできます。作り直す前の時間割は、自動で「作り直す前」の案になります（自動で残すのは新しい5つまで）。案は「ファイルに保存」したファイルにも入ります。
       </p>
       <div className="btn-row">
         <button type="button" className="primary" disabled={!data.timetable || !!cur} onClick={() => update((d) => saveDraft(d, nextDraftName(d)))}>
@@ -45,7 +45,7 @@ export function DraftsPanel({ data, update }: { data: SchoolData; update: Update
               <th>名前</th>
               <th>残した日時</th>
               <th>重なり</th>
-              <th>守れなかった条件</th>
+              <th title="（ ）の点数は、優先度の高い条件ほど重く数えた合計です。小さいほどよい案です">守れなかった条件</th>
               <th title="今の時間割と置き場所が違うコマの数。時間割の画面の「案と比べる」で、どこが違うかを色で見られます">今と違うコマ</th>
               <th></th>
             </tr>

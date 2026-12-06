@@ -17,12 +17,12 @@ export function SoftReport({ data, list, onPick }: { data: SchoolData; list: Sof
     .sort((a, b) => b.weight - a.weight || a.items.length - b.items.length || a.order - b.order);
   return (
     <details className="issues soft">
-      <summary>できれば守る条件で、守れなかったところが{list.length}か所あります</summary>
-      {onPick && <p className="hint">行を押すと、時間割のそのコマを枠で示します。重要度の高い条件から並べています。</p>}
+      <summary>守れなかった条件が{list.length}か所あります（できれば守る条件）</summary>
+      {onPick && <p className="hint">行を押すと、時間割のそのコマを枠で示します。優先度の高い条件から並べています。</p>}
       {groups.map((g) => (
         <details key={g.k} className="soft-group" open={g.items.length <= 10}>
           <summary>
-            {SOFT_LABEL[g.k]}（{g.items.length}か所・重要度{IMPORTANCE_LABEL[data.soft[g.k].importance]}）
+            {SOFT_LABEL[g.k]}（{g.items.length}か所・優先度{IMPORTANCE_LABEL[data.soft[g.k].importance]}）
           </summary>
           <ul>
             {g.items.slice(0, MAX_ROWS).map((v, i) => (

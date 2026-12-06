@@ -133,7 +133,7 @@ export default function App() {
               </span>
               <span className="step-label">{label}</span>
               {counts[k] !== undefined && <span className="step-count">{counts[k]}</span>}
-              {k === 'timetable' && data.timetable && <span className={`step-mark ${data.timetable.conflicts ? 'bad' : 'ok'}`}>{data.timetable.conflicts ? '要確認' : '済'}</span>}
+              {k === 'timetable' && data.timetable && <span className={`step-mark ${data.timetable.conflicts ? 'bad' : 'ok'}`}>{data.timetable.conflicts ? '重なり' : '済'}</span>}
             </button>
           ))}
         </nav>
@@ -149,11 +149,11 @@ export default function App() {
             ファイルに保存
           </button>
           {saveAge.text && (
-            <p className={`save-age ${saveAge.warn ? 'warn' : ''}`} title="データはこのパソコンのブラウザの中にあります。ブラウザの履歴を消すと消えることがあるので、ときどき「ファイルに保存」してください">
+            <p className={`save-age ${saveAge.warn ? 'warn' : ''}`} title="データはこのパソコンのブラウザの中にあります。ブラウザの閲覧データを消すと消えることがあるので、ときどき「ファイルに保存」してください">
               {saveAge.text}
             </p>
           )}
-          {saveAge.warn && <p className="save-why">データはこのブラウザの中だけにあります。控えに保存を。</p>}
+          {saveAge.warn && <p className="save-why">データはこのブラウザの中だけにあります。控えをファイルに保存してください。</p>}
           <button type="button" className="rail-btn" onClick={() => fileRef.current?.click()}>
             ファイルを開く
           </button>

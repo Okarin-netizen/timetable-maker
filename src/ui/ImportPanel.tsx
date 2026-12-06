@@ -43,7 +43,7 @@ export function ImportPanel({ data, update }: TabProps) {
   const applyTimetable = (r: ImportResult, from: string) => {
     update((d) => ({ ...(d.timetable ? keepBeforeRegenerate(d) : d), timetable: r.timetable }));
     setDone(
-      `${from}から${r.placed}コマを置き、固定しました（全部で${r.total}コマ）。${data.timetable ? '前の時間割は「作り直す前」の案として残しました。' : ''}置けなかった授業は、「自動作成」で「固定したコマは動かさず、残りだけを作り直す」を使うと入ります。`,
+      `${from}から${r.placed}コマを置き、固定しました（全部で${r.total}コマ）。${data.timetable ? '前の時間割は「作り直す前」の案として残しました。' : ''}置けなかった授業は、自動作成の「残りだけを作り直す」に印を付けて作り直すと入ります。`,
     );
   };
   const s = pending?.kind === 'merge' ? mergeData(data, pending.other).summary : null;
@@ -56,7 +56,7 @@ export function ImportPanel({ data, update }: TabProps) {
       {done && <p className="ok-line">{done}</p>}
 
       <h3>分担して入力したファイルを合わせる</h3>
-      <p className="hint">学年ごとなど、分担して入力して「ファイルに保存」したファイルを、今のデータに合わせます。教員・クラス・教科・会議は名前で、授業は教科・クラス・教員が同じものを同じとみなし、ないものだけを加えます。基本設定・条件・時間割は今のままです。</p>
+      <p className="hint">学年ごとなどに分担して入力し、「ファイルに保存」したファイルを、今のデータに加えます。名前が同じ教員・クラス・教科・会議と、教科・クラス・教員が同じ授業は、すでにあるものとして加えません。基本設定・条件・時間割は今のままです。</p>
       <button type="button" onClick={() => pick(mergeRef)}>
         合わせるファイルを選ぶ…
       </button>
@@ -94,7 +94,7 @@ export function ImportPanel({ data, update }: TabProps) {
       )}
 
       <h3>前年度の時間割を下敷きにする</h3>
-      <p className="hint">このアプリで保存した前年度などのファイルから、時間割の置き方を取り込みます。同じ教科・同じクラス名の授業に、前の曜日・時限をそのまま当てはめて固定します（担当の先生は変わってかまいません）。</p>
+      <p className="hint">このアプリで保存した前年度などのファイルから、時間割の置き方を取り込みます。教科とクラス名が同じ授業を、前の時間割と同じ曜日・時限に置いて固定します（担当の先生は変わっていてもかまいません）。</p>
       <button type="button" onClick={() => pick(prevRef)}>
         前の時間割のファイルを選ぶ…
       </button>

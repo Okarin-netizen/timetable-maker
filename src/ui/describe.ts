@@ -42,7 +42,7 @@ export function describeSoft(v: SoftViolation, data: SchoolData): string {
     case 'maxPerDay':
       return `${teacher?.name}：${day}の授業が上限（${data.soft.maxPerDay.limit}コマ）より${v.amount}コマ多い`;
     case 'maxConsecutive':
-      return `${teacher?.name}：${day}に、上限（${data.soft.maxConsecutive.limit}コマ）を${v.amount}コマ超えて続けて授業`;
+      return `${teacher?.name}：${day}に続けて行う授業が、上限（${data.soft.maxConsecutive.limit}コマ）より${v.amount}コマ多い`;
     case 'spread':
       return `${lessonName}：${day}と${data.settings.days[v.day + 1]}曜の続いた日に入っている`;
     case 'prefer': {

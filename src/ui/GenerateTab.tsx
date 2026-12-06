@@ -118,10 +118,10 @@ export function GenerateTab({ data, update, onShow, onGo }: TabProps & { onShow:
             </ol>
           </div>
         )}
-        {softOn.length > 0 && <p className="hint">そのうえで、できれば守る条件（{softOn.join('、')}）をなるべく守ります。</p>}
+        {softOn.length > 0 && <p className="hint">そのうえで、条件の画面の「できれば守る条件」（{softOn.join('、')}）をなるべく守ります。</p>}
         <div className="btn-row">
           <label className="inline">
-            最長
+            かける時間（最長）
             <select value={limitSec} onChange={(e) => setLimitSec(Number(e.target.value))} disabled={state.phase === 'running'}>
               <option value={30}>30秒</option>
               <option value={60}>1分</option>
@@ -138,9 +138,9 @@ export function GenerateTab({ data, update, onShow, onGo }: TabProps & { onShow:
               {data.timetable ? '作り直す' : '作成する'}
             </button>
           )}
-          {lessonCount === 0 && state.phase !== 'running' && <span className="hint">授業がまだないので押せません。上の順に入力すると押せるようになります。</span>}
-          {errors.length > 0 && state.phase !== 'running' && <span className="hint">点検で見つかった問題があるため、重なりが残る可能性があります。</span>}
-          {errors.length === 0 && warnings.length > 0 && state.phase !== 'running' && <span className="hint">作成前の点検で、確かめてほしいことが{warnings.length}件あります（この画面の下）。</span>}
+          {lessonCount === 0 && state.phase !== 'running' && <span className="hint">授業がまだないので押せません。上の順に入力してください。</span>}
+          {errors.length > 0 && state.phase !== 'running' && <span className="hint">下の「このままでは組めません」を直さないと、重なりが残ります。</span>}
+          {errors.length === 0 && warnings.length > 0 && state.phase !== 'running' && <span className="hint">確かめてほしいことが{warnings.length}件あります（この画面の下の「作成前の点検」）。</span>}
         </div>
         {nLocked > 0 && state.phase !== 'running' && (
           <label className="inline keep-locked">
@@ -162,8 +162,8 @@ export function GenerateTab({ data, update, onShow, onGo }: TabProps & { onShow:
               作成中…
               {state.progress &&
                 (state.progress.phase === 'hard'
-                  ? `重なりをなくしています。残り ${state.progress.bestConflicts}／経過 ${(state.progress.elapsedMs / 1000).toFixed(0)}秒`
-                  : `重なりはなくなりました。できれば守る条件を整えています（違反の点数 ${state.progress.softPenalty}）／経過 ${(state.progress.elapsedMs / 1000).toFixed(0)}秒`)}
+                  ? `重なりを減らしています（残り ${state.progress.bestConflicts}か所）／経過 ${(state.progress.elapsedMs / 1000).toFixed(0)}秒`
+                  : `重なりはなくなりました。できれば守る条件を守れるように直しています（点数 ${state.progress.softPenalty}。0に近いほどよい）／経過 ${(state.progress.elapsedMs / 1000).toFixed(0)}秒`)}
             </span>
           </div>
         )}
@@ -179,7 +179,7 @@ export function GenerateTab({ data, update, onShow, onGo }: TabProps & { onShow:
             {state.result.conflicts === 0 ? (
               <>
               <p>
-                <strong>できました。</strong>必ず守る条件をすべて満たしています（{(state.result.elapsedMs / 1000).toFixed(1)}秒）。
+                <strong>できました。</strong>重なりはありません（{(state.result.elapsedMs / 1000).toFixed(1)}秒）。
               </p>
               <SoftReport data={data} list={doneSoft} />
               </>
@@ -187,7 +187,7 @@ export function GenerateTab({ data, update, onShow, onGo }: TabProps & { onShow:
               <>
                 <p>
                   <strong>重なりが{state.result.details.length}か所残りました。</strong>
-                  条件を見直すか、時間を延ばして作り直してください。
+                  「かける時間」を延ばして作り直すか、下の「作成前の点検」と条件を見直してください。
                 </p>
                 <ul>
                   {state.result.details.slice(0, 30).map((c, i) => (
@@ -208,8 +208,8 @@ export function GenerateTab({ data, update, onShow, onGo }: TabProps & { onShow:
         <p className="hint">
           教員{data.teachers.length}名、クラス{data.classes.length}、授業{data.lessons.length}件、会議{data.meetings.length}件（合計{lessonCount}コマ分）
         </p>
-        {issues.length === 0 && lessonCount > 0 && <p className="ok-line">矛盾は見つかりませんでした。</p>}
-        {lessonCount === 0 && <p className="hint">授業を入れると、ここで週の時数の過不足などを点検します。</p>}
+        {issues.length === 0 && lessonCount > 0 && <p className="ok-line">問題は見つかりませんでした。</p>}
+        {lessonCount === 0 && <p className="hint">授業を入れると、ここで週の時数の過不足などを確かめます。</p>}
         {errors.length > 0 && (
           <div className="issues error">
             <h3>このままでは組めません（{errors.length}件）</h3>
@@ -222,7 +222,7 @@ export function GenerateTab({ data, update, onShow, onGo }: TabProps & { onShow:
         )}
         {warnings.length > 0 && (
           <details className="issues warning" open={warnings.length <= 10}>
-            <summary>確認してください（{warnings.length}件）</summary>
+            <summary>確かめてください（{warnings.length}件。このままでも作れます）</summary>
             <ul>
               {warnings.map((e, i) => (
                 <li key={i}>{e.message}</li>

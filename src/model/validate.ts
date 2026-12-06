@@ -19,7 +19,7 @@ export function validate(data: SchoolData): Issue[] {
   const err = (message: string) => issues.push({ level: 'error', message });
   const warn = (message: string) => issues.push({ level: 'warning', message });
 
-  if (totalSlots === 0) err('基本設定で、1日の時限数が設定されていません。');
+  if (totalSlots === 0) err('基本設定で、曜日ごとの時限数を入れてください。');
 
   // クラスの週時数
   // 隔週・前期後期の授業は、A週とB週（前期と後期）を同じコマに組み合わせたときのコマ数で数える
@@ -27,8 +27,8 @@ export function validate(data: SchoolData): Issue[] {
   for (const l of data.lessons) for (const c of l.classIds) classItems.set(c, [...(classItems.get(c) ?? []), l]);
   for (const c of data.classes) {
     const h = slotLoad(classItems.get(c.id) ?? []);
-    if (h > totalSlots) err(`${c.name}：授業が週${h}コマあり、時間割の${totalSlots}コマを超えています。`);
-    else if (h < totalSlots) warn(`${c.name}：授業が週${h}コマで、${totalSlots - h}コマ空きます。`);
+    if (h > totalSlots) err(`${c.name}：授業が週${h}コマあり、週の${totalSlots}コマを超えています。`);
+    else if (h < totalSlots) warn(`${c.name}：授業が週${h}コマで、週の${totalSlots}コマより${totalSlots - h}コマ少なく、空きができます。`);
   }
 
   // 教員の担当コマ数と勤務時間
@@ -64,10 +64,10 @@ export function validate(data: SchoolData): Issue[] {
       settings.periodsPerDay.forEach((n, d) => {
         for (let p = 0; p + 1 < n; p++) if (canJoin(settings, p) && l.teacherIds.every((t) => !unavailable.get(t)?.has(`${d}-${p}`) && !unavailable.get(t)?.has(`${d}-${p + 1}`))) pairs++;
       });
-      if (pairs === 0) err(`${label}：担当教員が全員そろって2コマ続けて勤務している時間（昼休みをまたがない）がなく、2時間続きを置けません。`);
+      if (pairs === 0) err(`${label}：担当教員が全員勤務している続いた2コマ（昼休みをまたがないもの）がないので、2時間続きを置けません。`);
     }
     if (l.rotate) {
-      if (!rotationOf(l)) warn(`${label}：「入れ違い」は、クラス2つ・先生2人・2時間続きがあり、1時間目のクラスが2人で違うときだけ使えます。今はふつうの合同の授業として置きます。`);
+      if (!rotationOf(l)) warn(`${label}：「入れ違い」は、クラス2つ・先生2人で2時間続きがあり、1時間目に2人が別のクラスを受け持つときだけ使えます。今はふつうの合同の授業として置きます。`);
       else if (doublesOf(l) * 2 < l.perWeek) warn(`${label}：「入れ違い」は2時間続きの回だけです。1時間だけの回は、2人の先生が2クラスを合同で受け持つ形で置きます。`);
     }
     if (l.roomId && !roomById.has(l.roomId)) warn(`${label}：特別教室が見つかりません。授業の画面で選び直してください。`);

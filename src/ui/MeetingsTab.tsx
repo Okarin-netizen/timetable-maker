@@ -19,7 +19,7 @@ export function MeetingsTab({ data, update }: TabProps) {
     <div className="tab-body">
       <div className="toolbar">
         <p className="hint">
-          運営委員会、生徒指導部会、教育相談部会など、教員だけで行うコマです。参加する教員を選び、時間を固定するか、空けておけば全員が空いている時間を自動で探します。会議中の教員には授業が入りません。
+          運営委員会、生徒指導部会、教育相談部会など、教員だけで行う会議です。参加する教員を選び、曜日と時限を固定するか、「自動で探す」で全員が空いている時間に入れます。会議中の教員には授業が入りません。
         </p>
         <button type="button" className="primary" onClick={add}>
           ＋会議を追加
@@ -31,12 +31,12 @@ export function MeetingsTab({ data, update }: TabProps) {
           <tr>
             <th>会議名</th>
             <th>
-              表の表示<Help term="表の表示">全体表のコマに出す短い名前です。例：運営、生指。</Help>
+              略称<Help term="略称">全体表のコマに出す短い名前です。例：運営、生指。</Help>
             </th>
             <th>参加する教員</th>
             <th className="num">週</th>
             <th>
-              時間<Help term="時間">「自動で探す」にすると、参加する教員が全員空いている時間を探して入れます。「固定する」で曜日と時限を決めることもできます。</Help>
+              時間<Help term="時間">「自動で探す」は、参加する教員が全員空いている時間を探して入れます。「固定する」は、曜日と時限を自分で決めます。</Help>
             </th>
             <th></th>
           </tr>
