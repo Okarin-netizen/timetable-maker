@@ -134,7 +134,7 @@ export function GenerateTab({ data, update, onShow, onGo }: TabProps & { onShow:
               中止
             </button>
           ) : (
-            <button type="button" className="primary big" onClick={run} disabled={lessonCount === 0}>
+            <button type="button" className={data.timetable ? 'big' : 'primary big'} onClick={run} disabled={lessonCount === 0}>
               {data.timetable ? '作り直す' : '作成する'}
             </button>
           )}
@@ -148,7 +148,12 @@ export function GenerateTab({ data, update, onShow, onGo }: TabProps & { onShow:
             時間割の画面で固定した{nLocked}コマは動かさず、残りだけを作り直す
           </label>
         )}
-        {data.timetable && state.phase !== 'running' && <p className="hint">今の時間割は「作り直す前」の案として下に残ります。</p>}
+        {data.timetable && state.phase !== 'running' && (
+          <p className="hint">
+            今の時間割は「作り直す前」の案として下に残ります。
+            {nLocked > 0 && !keepLocked && '手で動かしたコマも置き直されます。残したいときは、上の「残りだけを作り直す」に印を付けてください。'}
+          </p>
+        )}
 
         {state.phase === 'running' && (
           <div className="progress">
@@ -191,7 +196,7 @@ export function GenerateTab({ data, update, onShow, onGo }: TabProps & { onShow:
                 </ul>
               </>
             )}
-            <button type="button" className="primary" onClick={onShow}>
+            <button type="button" className="primary big" onClick={onShow}>
               時間割を見る
             </button>
           </div>

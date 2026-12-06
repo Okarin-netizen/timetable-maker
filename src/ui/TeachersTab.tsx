@@ -72,7 +72,7 @@ export function TeachersTab({ data, update }: TabProps) {
     <div className="tab-body">
       <div className="toolbar">
         <p className="hint">
-          全体表はこの並び順で、「学年団」が変わるところに太線が入ります。勤務時間は「勤務」の欄を押して、授業に入れないコマを塗ってください。
+          全体表はこの並び順で、「学年団」が変わるところに太線が入ります。来ない時間は「勤務」の欄を押し、そのコマを押して×を付けてください。
         </p>
         <input type="search" className="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="氏名・教科・学年団で探す" aria-label="教員を探す" />
         <button type="button" onClick={sortTeachers} title="学年団の今の並びを保ったまま、学年団の中を教科順に並べ替えます">
@@ -154,7 +154,7 @@ export function TeachersTab({ data, update }: TabProps) {
                     />
                   </td>
                   <td>
-                    <input className="short-wide tag-input" list="groups" value={t.group} onChange={(e) => set(t.id, { group: e.target.value })} />
+                    <input className="short-wide tag-input" list="groups" placeholder="例：1学年" aria-label={`${t.name}の学年団`} value={t.group} onChange={(e) => set(t.id, { group: e.target.value })} />
                   </td>
                   <td className="wide">
                     <MultiPick

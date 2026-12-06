@@ -11,6 +11,7 @@ export function InputGuide({ data, tab, onGo, onClose }: { data: SchoolData; tab
   const next = GUIDE_STEPS[i + 1];
   const prev = GUIDE_STEPS[i - 1];
   const done = step.done(data);
+  const check = done && step.check ? step.check(data) : null;
   return (
     <section className="input-guide no-print" aria-label="入力の案内">
       <div className="ig-head">
@@ -34,9 +35,9 @@ export function InputGuide({ data, tab, onGo, onClose }: { data: SchoolData; tab
             ← {prev.no} {prev.label}へ戻る
           </button>
         )}
-        <span className={`ig-state ${done ? 'ok' : ''}`}>{done ? (step.optional && !step.done(data) ? '' : step.tab === 'generate' ? '時間割ができました' : 'この画面は入力済みです') : step.optional ? '' : 'まだ入っていません'}</span>
+        <span className={`ig-state ${done && !check ? 'ok' : ''}`}>{check ? check : done ? (step.optional && !step.done(data) ? '' : step.tab === 'generate' ? '時間割ができました' : 'この画面は入力済みです') : step.optional ? '' : step.tab === 'generate' ? 'まだ作っていません。「作成する」を押してください' : 'まだ入っていません'}</span>
         {next ? (
-          <button type="button" className={done || step.optional ? 'primary' : ''} onClick={() => onGo(next.tab)}>
+          <button type="button" className={(done && !check) || step.optional ? 'primary' : ''} onClick={() => onGo(next.tab)}>
             次へ：{next.no} {next.label} →
           </button>
         ) : (

@@ -32,7 +32,7 @@ function dayIndexOf(date: string, days: string[]): number {
   return w ? days.findIndex((d) => d.startsWith(w)) : -1;
 }
 
-export function DayChangeTab({ data }: { data: SchoolData }) {
+export function DayChangeTab({ data, onGoGenerate }: { data: SchoolData; onGoGenerate?: () => void }) {
   const [st, setSt] = useState<Saved>(load);
   useEffect(() => {
     try {
@@ -103,7 +103,17 @@ export function DayChangeTab({ data }: { data: SchoolData }) {
     return rows.sort((x, y) => x.period - y.period || x.cls.localeCompare(y.cls, 'ja'));
   }, [result, plan, data]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!tt) return <p className="empty">まだ時間割がありません。「七 自動作成」で作ってから使います。</p>;
+  if (!tt)
+    return (
+      <div className="empty">
+        <p>まだ時間割がありません。「七 自動作成」で作ってから使います。</p>
+        {onGoGenerate && (
+          <button type="button" className="primary" onClick={onGoGenerate}>
+            七 自動作成へ →
+          </button>
+        )}
+      </div>
+    );
   const dateText = st.date ? `${Number(st.date.slice(5, 7))}月${Number(st.date.slice(8, 10))}日（${s.days[day]}）` : `${s.days[day]}曜日`;
 
   return (

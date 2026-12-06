@@ -71,7 +71,7 @@ export function ConditionsTab(props: TabProps) {
       <section className="card">
         <h2>できれば守る条件</h2>
         <p className="hint">
-          必ず守る条件の次に、なるべく守ります。全部は守れないことがあるので、重要度で優先を決めます（「高」は「低」の16倍、「中」は4倍）。
+          必ず守る条件の次に、なるべく守ります。全部は守れないことがあるので、重要度で優先を決めます。「高」にした条件ほど先に守ります。迷ったら「中」のままでかまいません。
         </p>
         <div className="cond-list">
           <CondRow {...rowProps('maxPerDay')} title="教員の1日の授業数" desc="1日に受け持つ授業がこの数を超えないようにします。会議は数えません。">

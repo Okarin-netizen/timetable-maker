@@ -82,7 +82,7 @@ export default function App() {
   const update: Update = useCallback((fn) => setData((d) => fn(d)), []);
 
   const hasData = !!(data.teachers.length || data.classes.length || data.lessons.length || data.meetings.length);
-  const replace = (next: SchoolData, message: string, fromFile = false) => {
+  const replace = (next: SchoolData, message: string, fromFile = false, goTo?: Tab) => {
     if (hasData && !confirm(`${message}\n今のデータは置き換わります。必要なら先に「ファイルに保存」してください。続けますか。`)) return false;
     if (fromFile) {
       loadedRef.current = next;
@@ -92,7 +92,7 @@ export default function App() {
     }
     setData(next);
     setWelcomeClosed(true);
-    setTab(next.teachers.length ? 'teachers' : 'settings');
+    setTab(goTo ?? (next.teachers.length ? 'teachers' : 'settings'));
     return true;
   };
 
@@ -153,6 +153,7 @@ export default function App() {
               {saveAge.text}
             </p>
           )}
+          {saveAge.warn && <p className="save-why">データはこのブラウザの中だけにあります。控えに保存を。</p>}
           <button type="button" className="rail-btn" onClick={() => fileRef.current?.click()}>
             ファイルを開く
           </button>
@@ -172,8 +173,8 @@ export default function App() {
             value=""
             onChange={(e) => {
               const v = e.target.value;
-              if (v === 'small') replace(makeSample(SMALL_SAMPLE), 'サンプル（14クラス・教員30名）を読み込みます。');
-              if (v === 'large') replace(makeSample(LARGE_SAMPLE), 'サンプル（40クラス・教員80名）を読み込みます。');
+              if (v === 'small') replace(makeSample(SMALL_SAMPLE), 'サンプル（14クラス・教員30名）を読み込みます。', false, 'generate');
+              if (v === 'large') replace(makeSample(LARGE_SAMPLE), 'サンプル（40クラス・教員80名）を読み込みます。', false, 'generate');
             }}
             aria-label="サンプルを開く"
           >
@@ -213,7 +214,7 @@ export default function App() {
         <h2 className="page-title no-print">{current[1]}</h2>
         {tab === 'settings' && !hasData && !welcomeClosed && (
           <Welcome
-            onSample={() => replace(makeSample(SMALL_SAMPLE), '')}
+            onSample={() => replace(makeSample(SMALL_SAMPLE), '', false, 'generate')}
             onNew={() => setWelcomeClosed(true)}
             onOpen={() => fileRef.current?.click()}
           />
@@ -228,8 +229,8 @@ export default function App() {
         {tab === 'generate' && <GenerateTab data={data} update={update} onShow={() => setTab('timetable')} onGo={setTab} />}
         {tab === 'about' && <AboutPage />}
         {tab === 'guide' && <GuidePage />}
-        {tab === 'timetable' && <TimetableTab data={data} update={update} />}
-        {tab === 'changes' && <DayChangeTab data={data} />}
+        {tab === 'timetable' && <TimetableTab data={data} update={update} onGoGenerate={() => setTab('generate')} />}
+        {tab === 'changes' && <DayChangeTab data={data} onGoGenerate={() => setTab('generate')} />}
       </main>
     </div>
   );

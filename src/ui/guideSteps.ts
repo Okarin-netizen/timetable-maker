@@ -15,6 +15,13 @@ export interface Step {
   done: (d: SchoolData) => boolean;
   /** 入れなくても先へ進めるか。 */
   optional?: boolean;
+  /** 入れ終わっていても、確かめてほしいこと（足りなそうな所）。なければ null。「入力済み」の代わりに出す。 */
+  check?: (d: SchoolData) => string | null;
+}
+
+/** 名前を3人まで並べ、残りは「ほか◯名」にする。 */
+function someNames(names: string[]): string {
+  return names.length <= 3 ? names.join('、') : `${names.slice(0, 3).join('、')} ほか${names.length - 3}名`;
 }
 
 export const GUIDE_STEPS: Step[] = [
@@ -24,15 +31,21 @@ export const GUIDE_STEPS: Step[] = [
     label: '基本設定',
     todo: '学校名と、曜日ごとの時限数を確かめます。理科室・体育館など、同じ時限に使える数が限られる教室があれば「特別教室」に入れます。',
     example: '月は5時限、火〜金は6時限。体育館は同じ時限に2クラスまで',
-    done: (d) => !!d.settings.schoolName.trim(),
+    done: (d) => d.settings.days.length > 0 && d.settings.periodsPerDay.some((n) => n > 0),
+    check: (d) => (d.settings.schoolName.trim() ? null : '学校名がまだです（なくても作れます。印刷の見出しに出ます）'),
   },
   {
     tab: 'teachers',
     no: '二',
     label: '教員',
-    todo: '「＋教員を追加」で、先生を1人ずつ入れます。氏名・学年団・専科（教える教科）を選び、出勤しない時間があれば「勤務」で斜線を付けます。名簿が Excel にあれば「Excelから貼り付け」が早いです。',
+    todo: '「＋教員を追加」で、先生を1人ずつ入れます。氏名・学年団・専科（教える教科）を選び、来ない時間があれば「勤務」の欄を押し、そのコマを押して×を付けます。名簿が Excel にあれば「Excelから貼り付け」が早いです。',
     example: '岡田（学年団：学年外、専科：技術）。非常勤で水・金だけ来る先生は、月・火・木を勤務時間外に',
     done: (d) => d.teachers.length > 0,
+    check: (d) => {
+      const teaching = new Set(d.lessons.flatMap((l) => l.teacherIds));
+      const none = d.teachers.filter((t) => t.subjectIds.length === 0 && !teaching.has(t.id)).map((t) => t.name || '（氏名なし）');
+      return none.length ? `専科が未設定の先生が${none.length}名います（${someNames(none)}）。授業を持たない先生はそのままでかまいません` : null;
+    },
   },
   {
     tab: 'classes',
@@ -49,6 +62,12 @@ export const GUIDE_STEPS: Step[] = [
     todo: 'クラスごとに、教科・担当教員・週の回数を入れます。左のクラスを押すと、そのクラスの週のコマが埋まっているか分かります。',
     example: '1-1 国語 担当：山田 週4回。技術・家庭は 1-1 技家 担当：岡田 週2回（2時間続きなら「2時間続き」に1）',
     done: (d) => d.lessons.length > 0,
+    check: (d) => {
+      const noTeacher = d.lessons.filter((l) => l.teacherIds.length === 0).length;
+      const noClass = d.lessons.filter((l) => l.classIds.length === 0).length;
+      const parts = [noClass ? `クラスが未設定の授業が${noClass}件` : '', noTeacher ? `担当教員が未設定の授業が${noTeacher}件` : ''].filter(Boolean);
+      return parts.length ? `${parts.join('、')}あります` : null;
+    },
   },
   {
     tab: 'meetings',

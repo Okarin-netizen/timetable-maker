@@ -285,11 +285,28 @@ export function LessonsTab({ data, update }: TabProps) {
                 </td>
                 <td>
                   <button type="button" className={`link ${openId === l.id ? 'active' : ''}`} onClick={() => setOpenId(openId === l.id ? null : l.id)}>
-                    {[l.part ? PART_LABEL[l.part].long : '', l.fixed.length ? slotsLabel(data.settings, l.fixed) : '自動', l.code, l.allowSameDay ? '同日可' : ''].filter(Boolean).join('、')}
+                    {[l.part ? PART_LABEL[l.part].long : '', l.fixed.length ? `固定：${slotsLabel(data.settings, l.fixed)}` : '固定なし', l.code ? `記号${l.code}` : '', l.allowSameDay ? '同日可' : '']
+                      .filter(Boolean)
+                      .map((t, i) => (
+                        <span key={i} className="extra-line">
+                          {t}
+                        </span>
+                      ))}
                   </button>
                 </td>
                 <td>
-                  <button type="button" className="del" onClick={() => update((d) => ({ ...d, lessons: d.lessons.filter((x) => x.id !== l.id) }))} aria-label="削除" title="削除">
+                  <button
+                    type="button"
+                    className="del"
+                    onClick={() => {
+                      const placed = data.timetable?.placements[l.id]?.length ?? 0;
+                      const name = `${subjectName.get(l.subjectId) ?? '教科未設定'}（${classesLabel(l.classIds, data) || 'クラス未設定'}）`;
+                      if ((placed || l.fixed.length) && !confirm(`${name}の授業を消します。${placed ? `時間割に置いてある${placed}コマも消えます。` : ''}消してよいですか。`)) return;
+                      update((d) => ({ ...d, lessons: d.lessons.filter((x) => x.id !== l.id) }));
+                    }}
+                    aria-label="この授業を削除"
+                    title="この授業を削除"
+                  >
                     ×
                   </button>
                 </td>
