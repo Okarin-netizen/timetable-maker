@@ -12,6 +12,21 @@ export function SettingsTab({ data, update }: TabProps) {
   const setS = (patch: Partial<typeof s>) => update((d) => ({ ...d, settings: { ...d.settings, ...patch } }));
   const usedSubjects = new Set(data.lessons.map((l) => l.subjectId));
 
+  /** 曜日を消す前に、消えるもの（時間割のコマ・固定・勤務の印）を数えて確かめる。押し間違いで1日分の時間割が消えないようにする。 */
+  const confirmRemoveDay = (i: number) => {
+    const name = s.days[i];
+    const tt = data.timetable;
+    const placed = tt ? Object.values(tt.placements).reduce((a, ps) => a + ps.filter((p) => p.day === i).length, 0) : 0;
+    const fixed = data.lessons.reduce((a, l) => a + l.fixed.filter((p) => p.day === i).length, 0) + data.meetings.reduce((a, m) => a + m.fixed.filter((p) => p.day === i).length, 0);
+    const lines = [`${name}曜を消します。`];
+    if (placed) lines.push(`時間割の${name}曜のコマ（${placed}コマ分）も消え、元に戻せません。`);
+    if (fixed) lines.push(`${name}曜に固定した授業・会議（${fixed}か所）の固定も外れます。`);
+    if (placed || fixed) lines.push('必要なら先に「ファイルに保存」してください。');
+    lines.push('消してよいですか。');
+    if (!confirm(lines.join('\n'))) return;
+    update((d) => removeDay(d, i));
+  };
+
   return (
     <div className="tab-body two-col">
       <section className="card">
@@ -35,7 +50,7 @@ export function SettingsTab({ data, update }: TabProps) {
           <div className="days-editor">
             {s.days.map((d, i) => (
               <div key={i} className="day-col">
-                <input className="day-name" value={d} onChange={(e) => setS({ days: s.days.map((x, j) => (j === i ? e.target.value : x)) })} aria-label="曜日名" />
+                <input className="day-name" title="曜日の名前（書き換えられます）" value={d} onChange={(e) => setS({ days: s.days.map((x, j) => (j === i ? e.target.value : x)) })} aria-label="曜日名" />
                 <input
                   type="number"
                   min={0}
@@ -45,8 +60,8 @@ export function SettingsTab({ data, update }: TabProps) {
                   aria-label={`${d}曜の時限数`}
                 />
                 {s.days.length > 1 && (
-                  <button type="button" className="del day-del" onClick={() => update((d) => removeDay(d, i))} aria-label={`${d}曜を削除`} title="この曜日を削除">
-                    ×
+                  <button type="button" className="del day-del" onClick={() => confirmRemoveDay(i)} aria-label={`${d}曜を削除`} title="この曜日を削除">
+                    ×消す
                   </button>
                 )}
               </div>
@@ -92,7 +107,10 @@ export function SettingsTab({ data, update }: TabProps) {
                         className="del"
                         aria-label={`${r.name}を削除`}
                         title="削除（使っている授業は教室なしになります）"
-                        onClick={() => update((d) => ({ ...d, rooms: d.rooms.filter((x) => x.id !== r.id), lessons: d.lessons.map((l) => (l.roomId === r.id ? { ...l, roomId: undefined } : l)) }))}
+                        onClick={() => {
+                          if (used.length && !confirm(`${r.name}は${used.length}件の授業で使っています。消すと、その授業は特別教室なしになります。消してよいですか。`)) return;
+                          update((d) => ({ ...d, rooms: d.rooms.filter((x) => x.id !== r.id), lessons: d.lessons.map((l) => (l.roomId === r.id ? { ...l, roomId: undefined } : l)) }));
+                        }}
                       >
                         ×
                       </button>

@@ -46,8 +46,13 @@ export function DoublesPanel({ data, update }: TabProps) {
                 <span className="prefer-name">
                   {s.name}
                   {cur === 'mixed' && <span className="dbl-mixed">（{ls.length}件中{withDbl}件）</span>}
+                  {max === 0 && <span className="dbl-mixed">（週1回なので続けられません）</span>}
                 </span>
-                <select value={cur === 'mixed' ? 'mixed' : String(cur)} disabled={max === 0} aria-label={`${s.name}の2時間続き`} onChange={(e) => e.target.value !== 'mixed' && setSubject(s.id, Number(e.target.value))}>
+                <select
+                  value={cur === 'mixed' ? 'mixed' : String(cur)}
+                  disabled={max === 0}
+                  title={max === 0 ? '週1回の教科なので、2時間続きにはできません' : undefined}
+                  aria-label={`${s.name}の2時間続き`} onChange={(e) => e.target.value !== 'mixed' && setSubject(s.id, Number(e.target.value))}>
                   {cur === 'mixed' && <option value="mixed">クラスで違う</option>}
                   <option value="0">続けない</option>
                   {Array.from({ length: max }, (_, i) => (
