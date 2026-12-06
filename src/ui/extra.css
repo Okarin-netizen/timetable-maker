@@ -881,3 +881,20 @@ select.teacher-pick {
 .tt > .toolbar .seg button {
   padding: 5px 8px;
 }
+
+/* ---------- 入れ違いの授業 ---------- */
+.rotate-box {
+  margin: 8px 0 10px;
+}
+.rotate-rows {
+  margin: 6px 0 0 24px;
+}
+.rotate-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 2px 0;
+}
+.rotate-name {
+  min-width: 7em;
+}

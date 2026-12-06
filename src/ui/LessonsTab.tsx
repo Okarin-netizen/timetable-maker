@@ -11,6 +11,7 @@ import { classHours, toCount, totalSlots } from './common';
 import { classesLabel, slotsLabel } from './labels';
 import { chipStyle, subjectHue } from './colors';
 import { Help } from './Help';
+import { RotateEditor } from './RotateEditor';
 import { BulkLessonsPanel } from './BulkLessonsPanel';
 import { copyLessonsFromClass } from '../model/bulkLessons';
 
@@ -223,7 +224,7 @@ export function LessonsTab({ data, update }: TabProps) {
               特別<br />教室<Help term="特別教室">理科室・音楽室・体育館など、同じ時限に使える授業の数に限りがある場所です。基本設定で登録し、ここで選びます。</Help>
             </th>
             <th className="wrap-head">
-              固定・<br />その他<Help term="固定・その他">曜日と時限を決めておく「固定」と、全体表にクラス名の代わりに出す記号（例：C001。学年一斉の授業などで使います）、同じ日に2回入れてよいかを決めます。</Help>
+              固定・<br />その他<Help term="固定・その他">曜日と時限を決めておく「固定」と、全体表にクラス名の代わりに出す記号（例：C001。学年一斉の授業などで使います）、同じ日に2回入れてよいか、2クラスを2人の先生で入れ違いにするかを決めます。</Help>
             </th>
             <th></th>
           </tr>
@@ -285,7 +286,7 @@ export function LessonsTab({ data, update }: TabProps) {
                 </td>
                 <td>
                   <button type="button" className={`link ${openId === l.id ? 'active' : ''}`} onClick={() => setOpenId(openId === l.id ? null : l.id)}>
-                    {[l.part ? PART_LABEL[l.part].long : '', l.fixed.length ? `固定：${slotsLabel(data.settings, l.fixed)}` : '固定なし', l.code ? `記号${l.code}` : '', l.allowSameDay ? '同日可' : '']
+                    {[l.part ? PART_LABEL[l.part].long : '', l.fixed.length ? `固定：${slotsLabel(data.settings, l.fixed)}` : '固定なし', l.code ? `記号${l.code}` : '', l.allowSameDay ? '同日可' : '', l.rotate ? '入れ違い' : '']
                       .filter(Boolean)
                       .map((t, i) => (
                         <span key={i} className="extra-line">
@@ -341,6 +342,7 @@ export function LessonsTab({ data, update }: TabProps) {
                           : `前期の授業と後期の授業は、同じクラス・同じ先生でも同じコマに入れられます。たとえば 3年の技術を「前期」、家庭を「後期」にすると、1コマを前期と後期で入れ替えます。時間割の表では「${(data.subjects.find((x) => x.id === l.subjectId)?.short ?? '')}${PART_LABEL[l.part].short}」のように出ます。`}
                       </p>
                     )}
+                    <RotateEditor data={data} lesson={l} onChange={(patch) => set(l.id, patch)} />
                     <FixedEditor settings={data.settings} fixed={l.fixed} perWeek={l.perWeek} onChange={(f) => set(l.id, { fixed: f })} />
                   </td>
                 </tr>

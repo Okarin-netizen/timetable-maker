@@ -144,3 +144,34 @@ export function sameDayOkByPart(entries: { id: string; period: number; mask: num
   }
   return true;
 }
+
+// ---- 入れ違い ----
+
+/** 入れ違いの授業で、先生ごとの1時間目と2時間目のクラス。 */
+export interface RotationPair {
+  teacher: string;
+  first: string;
+  second: string;
+}
+
+/**
+ * 入れ違いの授業の、先生ごとの受け持ち。クラス2つ・先生2人・2時間続きがあり、
+ * 1時間目のクラスが2人で違うときだけ返す（形が合わなければ null で、ふつうの合同授業として扱う）。
+ */
+export function rotationOf(l: Pick<Lesson, 'rotate' | 'classIds' | 'teacherIds' | 'perWeek' | 'doubles'>): RotationPair[] | null {
+  const r = l.rotate;
+  if (!r || l.classIds.length !== 2 || l.teacherIds.length !== 2 || doublesOf(l) === 0) return null;
+  const firsts = l.teacherIds.map((t) => r[t]);
+  if (firsts.some((c) => !l.classIds.includes(c)) || firsts[0] === firsts[1]) return null;
+  return l.teacherIds.map((t, i) => ({ teacher: t, first: firsts[i], second: firsts[1 - i] }));
+}
+
+/**
+ * 入れ違いの授業の、ある日のコマが2時間続きの何時間目か（1 か 2。2時間続きでないコマは 0）。
+ * 2時間続きの見分け方は pairRuns と同じ。
+ */
+export function rotationStep(periodsOfDay: number[], period: number): 0 | 1 | 2 {
+  const run = pairRuns(periodsOfDay).find((r) => r.includes(period));
+  if (!run || run.length !== 2) return 0;
+  return run[0] === period ? 1 : 2;
+}

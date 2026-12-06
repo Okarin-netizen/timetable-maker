@@ -21,6 +21,12 @@ const str = (x: unknown, def = ''): string => (typeof x === 'string' ? x : def);
 const count = (x: unknown, def: number, max = Infinity): number => (typeof x === 'number' && Number.isFinite(x) ? Math.max(0, Math.min(max, Math.floor(x))) : def);
 const isSlot = (p: unknown): p is SlotPos => isObj(p) && Number.isInteger(p.day) && Number.isInteger(p.period) && (p.day as number) >= 0 && (p.period as number) >= 0;
 const slots = (x: unknown): SlotPos[] => list(x).filter(isSlot);
+/** 入れ違いの受け持ち（先生の id → クラスの id）。文字列どうしの組だけ残す。 */
+const rotateMap = (x: unknown): Record<string, string> | undefined => {
+  if (!isObj(x)) return undefined;
+  const out = Object.fromEntries(Object.entries(x).filter(([, v]) => typeof v === 'string')) as Record<string, string>;
+  return Object.keys(out).length ? out : undefined;
+};
 const optionalStrs = (x: unknown) => (x === undefined ? undefined : strs(x));
 
 function slotMap(x: unknown): Record<string, SlotPos[]> {
@@ -70,7 +76,7 @@ export function normalize(raw: unknown): SchoolData {
     classes: withId(raw.classes).map((c) => ({ ...c, name: str(c.name), grade: count(c.grade, 1), kind: c.kind === 'special' ? 'special' : 'regular' }) as ClassGroup),
     teachers: withId(raw.teachers).map((t) => ({ ...t, name: str(t.name), group: str(t.group), subjectIds: strs(t.subjectIds), unavailable: strs(t.unavailable), preferOff: optionalStrs(t.preferOff), pack: t.pack === true || undefined }) as Teacher),
     lessons: withId(raw.lessons).map(
-      (l) => ({ ...l, subjectId: str(l.subjectId), classIds: strs(l.classIds), teacherIds: strs(l.teacherIds), perWeek: count(l.perWeek, 0), fixed: slots(l.fixed), doubles: l.doubles === undefined ? undefined : count(l.doubles, 0), part: PARTS.includes(l.part as LessonPart) ? (l.part as LessonPart) : undefined }) as Lesson,
+      (l) => ({ ...l, subjectId: str(l.subjectId), classIds: strs(l.classIds), teacherIds: strs(l.teacherIds), perWeek: count(l.perWeek, 0), fixed: slots(l.fixed), doubles: l.doubles === undefined ? undefined : count(l.doubles, 0), part: PARTS.includes(l.part as LessonPart) ? (l.part as LessonPart) : undefined, rotate: rotateMap(l.rotate) }) as Lesson,
     ),
     meetings: withId(raw.meetings).map((m) => ({ ...m, name: str(m.name), short: str(m.short), teacherIds: strs(m.teacherIds), perWeek: count(m.perWeek, 0), fixed: slots(m.fixed) }) as Meeting),
     rooms: withId(raw.rooms).map((r) => ({ ...r, name: str(r.name), capacity: count(r.capacity, 1) }) as Room),
