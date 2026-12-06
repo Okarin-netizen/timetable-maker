@@ -22,6 +22,8 @@ export function describeConflict(c: ConflictInfo, data: SchoolData): string {
       // クラスのない会議などは、その会議自身が同じ日に2回入っている
       if (!cls) return `${what(c.resourceId)}：${when}に2回入っています。`;
       return `${cls.name}：${when}に同じ教科が2回入っています（${c.activityIds.map(what).join('、')}）。`;
+    case 'lunch':
+      return `${what(c.resourceId)}：${when}からの2時間続きが、昼休みをまたいでいます。`;
     case 'teacher':
       if (c.activityIds.length === 1) return `${teacher?.name}：${when}は勤務時間外ですが、${what(c.activityIds[0])}が入っています。`;
       return `${teacher?.name}：${when}に${c.activityIds.map(what).join('と')}が重なっています。`;
@@ -105,6 +107,9 @@ export function describeMoveProblems(data: SchoolData, tt: Timetable, id: string
         out.push(`${room?.name ?? '特別教室'}は ${when} に ${otherText} が使っていて、空きがありません（使える数 ${room?.capacity ?? '?'}）`);
         break;
       }
+      case 'lunch':
+        out.push(`2時間続きが ${when} から昼休みをまたぎます`);
+        break;
       case 'sameDay': {
         const cls = data.classes.find((x) => x.id === c.resourceId);
         out.push(cls ? `${cls.name} は ${when} に同じ教科（${otherText}）がもう入っています` : `${activityLabel(data, id)} が ${when} に2回になります`);

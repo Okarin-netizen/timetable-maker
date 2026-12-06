@@ -1,7 +1,7 @@
 // 自動作成の前に入力を点検し、組めない原因になりそうな矛盾を先に知らせる。
 import type { SchoolData } from './types';
 import { parseSlotKey, slotKey } from './types';
-import { overloaded, partMask, slotLoad } from './rules';
+import { canJoin, overloaded, partMask, slotLoad } from './rules';
 
 export interface Issue {
   level: 'error' | 'warning';
@@ -62,9 +62,9 @@ export function validate(data: SchoolData): Issue[] {
     else if (dbl > 0) {
       let pairs = 0;
       settings.periodsPerDay.forEach((n, d) => {
-        for (let p = 0; p + 1 < n; p++) if (l.teacherIds.every((t) => !unavailable.get(t)?.has(`${d}-${p}`) && !unavailable.get(t)?.has(`${d}-${p + 1}`))) pairs++;
+        for (let p = 0; p + 1 < n; p++) if (canJoin(settings, p) && l.teacherIds.every((t) => !unavailable.get(t)?.has(`${d}-${p}`) && !unavailable.get(t)?.has(`${d}-${p + 1}`))) pairs++;
       });
-      if (pairs === 0) err(`${label}：担当教員が全員そろって2コマ続けて勤務している時間がなく、2時間続きを置けません。`);
+      if (pairs === 0) err(`${label}：担当教員が全員そろって2コマ続けて勤務している時間（昼休みをまたがない）がなく、2時間続きを置けません。`);
     }
     if (l.roomId && !roomById.has(l.roomId)) warn(`${label}：特別教室が見つかりません。授業の画面で選び直してください。`);
   }
