@@ -323,6 +323,10 @@ main {
 .tab-body {
   max-width: 1400px;
 }
+/* 時間割は横に長いので、広い画面では幅いっぱいに使う */
+.tab-body.tt {
+  max-width: none;
+}
 .tab-body.narrow {
   max-width: 880px;
 }
@@ -1210,7 +1214,7 @@ select.subject-select {
   font-size: 10.5px;
 }
 .tt-table .day-head {
-  border-left: 1.5px solid var(--rule);
+  border-left: 2px solid var(--ink);
   height: 23px;
   font-size: 14px;
   font-family: var(--mincho);
@@ -1222,10 +1226,11 @@ select.subject-select {
   min-width: 40px;
 }
 .tt-table .day-start {
-  border-left: 1.5px solid var(--rule);
+  /* 曜日の境は時限の線よりはっきり太く濃くする（白黒印刷でも分かるように） */
+  border-left: 2px solid var(--ink);
 }
 .tt-table thead .day-start {
-  border-left-color: var(--rule);
+  border-left-color: var(--ink);
 }
 .tt-table .name-col {
   text-align: left;
@@ -1253,17 +1258,18 @@ select.subject-select {
   font-size: 12px;
 }
 .tt-table .group-col {
-  writing-mode: vertical-rl;
-  text-orientation: upright;
-  text-combine-upright: digits 2;
   background: var(--paper);
   font-family: var(--mincho);
   color: var(--board);
-  letter-spacing: 0.2em;
   padding: 8px 2px;
   font-size: 12px;
   width: 26px;
   font-weight: 700;
+  line-height: 1.15;
+}
+.tt-table tbody .group-col > span {
+  display: block;
+  text-align: center;
 }
 .tt-table .count-col {
   text-align: center;
@@ -1272,7 +1278,6 @@ select.subject-select {
   font-variant-numeric: tabular-nums;
 }
 .tt-table thead .group-col {
-  writing-mode: horizontal-tb;
   font-size: 10.5px;
   letter-spacing: 0;
   width: 26px;
@@ -1457,6 +1462,7 @@ select.subject-select {
     color: var(--print-ink) !important;
   }
   .tt-table .day-start,
+  .tt-table .day-head,
   .tt-table tr.group-start > * {
     border-left-color: var(--print-ink);
     border-top-color: var(--print-ink);
