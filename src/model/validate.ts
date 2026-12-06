@@ -1,7 +1,7 @@
 // 自動作成の前に入力を点検し、組めない原因になりそうな矛盾を先に知らせる。
 import type { SchoolData } from './types';
 import { parseSlotKey, slotKey } from './types';
-import { canJoin, overloaded, partMask, slotLoad } from './rules';
+import { canJoin, doublesOf, overloaded, partMask, rotationOf, slotLoad } from './rules';
 
 export interface Issue {
   level: 'error' | 'warning';
@@ -65,6 +65,10 @@ export function validate(data: SchoolData): Issue[] {
         for (let p = 0; p + 1 < n; p++) if (canJoin(settings, p) && l.teacherIds.every((t) => !unavailable.get(t)?.has(`${d}-${p}`) && !unavailable.get(t)?.has(`${d}-${p + 1}`))) pairs++;
       });
       if (pairs === 0) err(`${label}：担当教員が全員そろって2コマ続けて勤務している時間（昼休みをまたがない）がなく、2時間続きを置けません。`);
+    }
+    if (l.rotate) {
+      if (!rotationOf(l)) warn(`${label}：「入れ違い」は、クラス2つ・先生2人・2時間続きがあり、1時間目のクラスが2人で違うときだけ使えます。今はふつうの合同の授業として置きます。`);
+      else if (doublesOf(l) * 2 < l.perWeek) warn(`${label}：「入れ違い」は2時間続きの回だけです。1時間だけの回は、2人の先生が2クラスを合同で受け持つ形で置きます。`);
     }
     if (l.roomId && !roomById.has(l.roomId)) warn(`${label}：特別教室が見つかりません。授業の画面で選び直してください。`);
   }

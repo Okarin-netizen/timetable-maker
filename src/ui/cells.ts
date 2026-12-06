@@ -2,7 +2,7 @@
 import type { SchoolData, SlotPos } from '../model/types';
 import { slotKey } from '../model/types';
 import { classesLabel } from './labels';
-import { ALL_PARTS, PART_LABEL, partMask } from '../model/rules';
+import { ALL_PARTS, PART_LABEL, partMask, rotationOf, rotationStep } from '../model/rules';
 
 /** 表の1コマに入る授業・会議。上段と下段の2段で表示する。 */
 export interface CellEntry {
@@ -63,8 +63,21 @@ export function buildCellIndex(data: SchoolData): CellIndex {
     const mask = partMask(l.part);
     const cls = l.code || classesLabel(l.classIds, data);
     const who = teachersText(data, l.teacherIds);
-    for (const p of placements[l.id] ?? []) {
+    // 入れ違いの授業は、2時間続きの1時間目と2時間目で、先生ごとに受け持つクラスが入れ替わる
+    const rot = rotationOf(l);
+    const ps = placements[l.id] ?? [];
+    for (const p of ps) {
       const locked = isLocked(l.id, l.fixed, p);
+      const step = rot ? rotationStep(ps.filter((q) => q.day === p.day).map((q) => q.period), p.period) : 0;
+      if (rot && step) {
+        for (const r of rot) {
+          const c = step === 1 ? r.first : r.second;
+          push(byTeacher, cellKey(r.teacher, p), { id: l.id, pos: p, locked, mask, top: classesLabel([c], data), bottom: short, subjectId: l.subjectId, subjectAt: 'bottom' });
+          push(byClass, cellKey(c, p), { id: l.id, pos: p, locked, mask, top: short, bottom: teachersText(data, [r.teacher]), subjectId: l.subjectId, subjectAt: 'top' });
+        }
+        if (l.roomId) push(byRoom, cellKey(l.roomId, p), { id: l.id, pos: p, locked, mask, top: cls, bottom: short, subjectId: l.subjectId, subjectAt: 'bottom' });
+        continue;
+      }
       for (const t of l.teacherIds) push(byTeacher, cellKey(t, p), { id: l.id, pos: p, locked, mask, top: cls, bottom: short, subjectId: l.subjectId, subjectAt: 'bottom' });
       for (const c of l.classIds) push(byClass, cellKey(c, p), { id: l.id, pos: p, locked, mask, top: short, bottom: who, subjectId: l.subjectId, subjectAt: 'top' });
       if (l.roomId) push(byRoom, cellKey(l.roomId, p), { id: l.id, pos: p, locked, mask, top: cls, bottom: short, subjectId: l.subjectId, subjectAt: 'bottom' });
