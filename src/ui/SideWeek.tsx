@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import type { SchoolData, SlotPos } from '../model/types';
 import { slotKey } from '../model/types';
 import type { TargetState } from '../model/edit';
-import type { CellIndex } from './cells';
+import type { CellEntry, CellIndex } from './cells';
 import { cellKey } from './cells';
 import { overloaded } from '../model/rules';
 
@@ -24,11 +24,13 @@ interface Props {
   block: SlotPos[];
   states: Map<string, TargetState>;
   /** 動かせるときだけ渡す（固定しているときは見るだけ）。 */
-  onMove?: (pos: SlotPos) => void;
+  onMove?: (pos: SlotPos, entry?: CellEntry) => void;
+  /** 動かす先として押し、確かめているコマ。 */
+  pendingPos?: SlotPos;
   onHover: (pos: SlotPos | null) => void;
 }
 
-export function SideWeek({ data, idx, id, block, states, onMove, onHover }: Props) {
+export function SideWeek({ data, idx, id, block, states, onMove, onHover, pendingPos }: Props) {
   const lesson = data.lessons.find((l) => l.id === id);
   const meeting = data.meetings.find((m) => m.id === id);
   // 授業ならクラス、クラスのない授業や会議なら先生の1週間を出す
@@ -80,13 +82,13 @@ export function SideWeek({ data, idx, id, block, states, onMove, onHover }: Prop
                 const st = mine ? undefined : states.get(slotKey(pos));
                 const can = !!onMove && !!st && st !== 'none';
                 const text = entries.map((e) => (owner.kind === 'class' ? e.top : e.bottom)).join('/');
-                const cls = [mine ? 'mine' : '', st ? `st-${st}` : '', off.has(slotKey(pos)) ? 'off' : '', overloaded(entries.map((e) => e.mask)) ? 'clash' : ''].filter(Boolean).join(' ');
+                const cls = [mine ? 'mine' : '', st ? `st-${st}` : '', off.has(slotKey(pos)) ? 'off' : '', pendingPos && pendingPos.day === d && pendingPos.period === p ? 'pending' : '', overloaded(entries.map((e) => e.mask)) ? 'clash' : ''].filter(Boolean).join(' ');
                 return (
                   <td key={d} className={cls || undefined}>
                     {can ? (
                       <button
                         type="button"
-                        onClick={() => onMove!(pos)}
+                        onClick={() => onMove!(pos, entries[0])}
                         onMouseEnter={() => onHover(pos)}
                         onMouseLeave={() => onHover(null)}
                         onFocus={() => onHover(pos)}
@@ -110,7 +112,7 @@ export function SideWeek({ data, idx, id, block, states, onMove, onHover }: Prop
           <span className="lg st-ok" />
           そのまま <span className="lg st-swap" />
           入れ替え <span className="lg st-bad" />
-          重なる。押すとそこへ動かします。
+          重なる。押すと、動かす前のようすが上に出ます。
         </p>
       )}
     </section>

@@ -599,3 +599,92 @@ select.teacher-pick {
   color: var(--ink-2);
   line-height: 1.2;
 }
+
+/* ---------- 手直しの確かめ（ver0.11.3） ---------- */
+/* 動かす先として押したコマ：二重線の太枠。直前に動いたコマ：細い点線の枠。
+   守れなかった条件から選んだコマ（太い破線）と、色がなくても線の形で見分けられるようにする */
+.tt-cell.pending {
+  outline: 4px double var(--ink);
+  outline-offset: -4px;
+  opacity: 1;
+}
+.tt-cell.moved {
+  outline: 2px dotted var(--ink);
+  outline-offset: -2px;
+}
+.side-week-table td.pending {
+  outline: 4px double var(--ink);
+  outline-offset: -4px;
+}
+.move-plan {
+  flex: 1 1 100%;
+  font-size: 13px;
+  padding: 8px 10px;
+  border: 2px solid var(--ink);
+  border-radius: 3px;
+  background: var(--chalk);
+}
+.move-plan.worse {
+  border-color: var(--bad);
+  background: var(--bad-soft);
+}
+.move-plan p {
+  margin: 0 0 4px;
+}
+.move-plan ul {
+  margin: 0 0 8px;
+  padding-left: 1.2em;
+}
+.move-plan li {
+  margin: 2px 0;
+}
+.move-plan .bad {
+  color: var(--bad-ink);
+  font-weight: bold;
+}
+.move-plan .note {
+  color: var(--ink-2);
+}
+.move-plan-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.edit-bar button.danger {
+  background: var(--chalk);
+  color: var(--bad-ink);
+  border: 2px solid var(--bad);
+  font-weight: bold;
+}
+.ask-row {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  padding: 6px 8px;
+  border: 1px solid var(--ink-2);
+  border-radius: 3px;
+  background: var(--chalk);
+}
+.ask-row span {
+  flex: 1 1 100%;
+}
+.history-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.history-last {
+  flex: 1 1 100%;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+@media print {
+  .tt-cell.pending,
+  .tt-cell.moved {
+    outline: none;
+  }
+}
