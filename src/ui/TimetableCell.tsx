@@ -6,8 +6,8 @@ import { chipStyle, subjectHue } from './colors';
 import { overloaded } from '../model/rules';
 
 const TARGET_TITLE: Record<TargetState, string> = {
-  ok: 'ここへ動かせます',
-  swap: 'ここのコマと入れ替えます',
+  ok: 'ここへ動かせます（押すと、動かす前に確かめます）',
+  swap: 'ここのコマと入れ替えられます（押すと、動かす前に確かめます）',
   bad: 'ここへ動かすと重なりができます',
   none: 'ここへは動かせません',
 };
@@ -27,7 +27,12 @@ export interface CellProps {
   focus?: boolean;
   /** 比べている案と中身が違うコマ（その案での中身）。 */
   diff?: { name: string; was: string };
-  onPick: (e: CellEntry | undefined, pos: SlotPos, target?: TargetState) => void;
+  /** 直前の操作で動いたコマ（点線の枠）。 */
+  moved?: boolean;
+  /** 動かす先として押し、確かめているコマ（二重線の太枠）。 */
+  pending?: boolean;
+  /** byKey：Enter・スペースで選んだとき。 */
+  onPick: (e: CellEntry | undefined, pos: SlotPos, target?: TargetState, byKey?: boolean) => void;
   onDragFrom: (e: CellEntry) => void;
   onDropTo: (pos: SlotPos) => void;
   /** 動かした先の見込みがあるコマに、マウスを重ねた・キーで移ったとき（理由を右の欄に出す）。 */
@@ -39,18 +44,18 @@ function Label({ text, subject }: { text: string; subject: boolean }) {
   return subject && text ? <span className="tt-subj">{text}</span> : <>{text}</>;
 }
 
-export function Cell({ entries, data, off, dayStart, cap = 1, pos, target, selected, focus, diff, onPick, onDragFrom, onDropTo, onHover }: CellProps) {
+export function Cell({ entries, data, off, dayStart, cap = 1, pos, target, selected, focus, diff, moved, pending, onPick, onDragFrom, onDropTo, onHover }: CellProps) {
   const filled = !!entries && entries.length > 0;
   // A週とB週（前期と後期）の授業は、同じコマに2つ入っていても重なりではない
   const clash = filled && overloaded(entries.map((x) => x.mask), cap);
   /** 2つ以上を並べて出す（重なり、または使える数が2以上の特別教室）。 */
   const multi = filled && entries.length > 1;
   const e = filled ? entries[0] : undefined;
-  const cls = ['tt-cell', off ? 'off' : '', dayStart ? 'day-start' : '', filled ? 'filled' : '', clash ? 'clash' : '', e?.meeting ? 'meeting' : '', e?.subjectId && !multi ? 'chipcell' : '', e?.locked ? 'locked' : '', selected ? 'selected' : '', focus ? 'focus' : '', diff ? 'diff' : '', target ? `target-${target}` : '']
+  const cls = ['tt-cell', off ? 'off' : '', dayStart ? 'day-start' : '', filled ? 'filled' : '', clash ? 'clash' : '', e?.meeting ? 'meeting' : '', e?.subjectId && !multi ? 'chipcell' : '', e?.locked ? 'locked' : '', selected ? 'selected' : '', focus ? 'focus' : '', diff ? 'diff' : '', moved ? 'moved' : '', pending ? 'pending' : '', target ? `target-${target}` : '']
     .filter(Boolean)
     .join(' ');
   const interactive = filled || (target && target !== 'none');
-  const title = [filled ? entries.map((x) => `${x.top} ${x.bottom}`).join(' / ') : '', e?.locked ? '（固定）' : '', diff ? `［${diff.name}では ${diff.was || '空き'}］` : '', target ? TARGET_TITLE[target] : ''].filter(Boolean).join(' ');
+  const title = [filled ? entries.map((x) => `${x.top} ${x.bottom}`).join(' / ') : '', e?.locked ? '（固定）' : '', moved ? '（今動いたコマ）' : '', diff ? `［${diff.name}では ${diff.was || '空き'}］` : '', pending ? '動かす先として選んでいます。右の欄で確かめてください' : target ? TARGET_TITLE[target] : ''].filter(Boolean).join(' ');
   return (
     <td
       className={cls}
@@ -65,7 +70,7 @@ export function Cell({ entries, data, off, dayStart, cap = 1, pos, target, selec
       onKeyDown={(ev) => {
         if (ev.key === 'Enter' || ev.key === ' ') {
           ev.preventDefault();
-          onPick(e, pos, target);
+          onPick(e, pos, target, true);
         }
       }}
       onDragStart={(ev) => {
