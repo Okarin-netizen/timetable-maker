@@ -5,7 +5,7 @@
 // 結果の点検は conflicts.ts（必ず守る条件）と soft.ts（できれば守る条件）で、ここと同じ考え方で数え直す。
 import type { LessonPart, SchoolData, SlotPos } from '../model/types';
 import { parseSlotKey } from '../model/types';
-import { doublesOf, partMask, sameDayAllowedMap } from '../model/rules';
+import { canJoin, doublesOf, partMask, sameDayAllowedMap } from '../model/rules';
 import { buildSlotGrid } from './slots';
 import { findSoftViolations, softWeights, spreadApplies } from './soft';
 import type { ConflictInfo } from './conflicts';
@@ -147,6 +147,8 @@ export function solve(data: SchoolData, opts: SolveOptions = {}): SolveResult {
   // 「授業を詰める」教員
   const teacherPack = Uint8Array.from(data.teachers, (t) => (t.pack ? 1 : 0));
   const sameDayNext = (s: number) => s + 1 < S && grid.dayOf[s + 1] === grid.dayOf[s];
+  /** s と s+1 を2時間続きにできるか（同じ日で、昼休みをまたがない）。 */
+  const joinNext = (s: number) => sameDayNext(s) && canJoin(data.settings, periodOf[s]);
 
   // 授業と会議を同じ「活動」として扱う。
   const sameDayAllowed = sameDayAllowedMap(data);
@@ -196,7 +198,7 @@ export function solve(data: SchoolData, opts: SolveOptions = {}): SolveResult {
   acts.forEach((a, ai) => {
     const sh = shapes[ai];
     const okAt = (s: number, len: number) => {
-      if (len === 2 && !sameDayNext(s)) return false;
+      if (len === 2 && !joinNext(s)) return false;
       for (let k = 0; k < len; k++) if (!a.teachers.every((t) => teacherOk[t][s + k])) return false;
       return true;
     };
@@ -221,12 +223,12 @@ export function solve(data: SchoolData, opts: SolveOptions = {}): SolveResult {
         instPinned.push(false);
         const dom = len === 2 ? domain2 : domain1;
         // 置ける場所がなければ、仕方なく全コマを候補にする（違反として残る）
-        instDomain.push(dom.length ? dom : Array.from({ length: S }, (_, i) => i).filter((s) => len === 1 || sameDayNext(s)));
+        instDomain.push(dom.length ? dom : Array.from({ length: S }, (_, i) => i).filter((s) => len === 1 || joinNext(s)));
       }
     };
     for (let k = 0; k < fixed.length; k++) {
       const s = fixed[k];
-      if (doubles && fixed[k + 1] === s + 1 && sameDayNext(s)) {
+      if (doubles && fixed[k + 1] === s + 1 && joinNext(s)) {
         add(2, s);
         doubles--;
         k++;

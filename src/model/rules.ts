@@ -1,9 +1,29 @@
 // 「必ず守る条件」のうち、自動作成・点検・手直しの3か所で同じ判断をそろえる必要があるもの。
 // ここを1か所にまとめておくことで、自動作成では守れたのに点検では違反になる、といった食い違いを防ぐ。
-import type { Lesson, LessonPart, Meeting, SchoolData } from './types';
+import type { Lesson, LessonPart, Meeting, SchoolData, Settings } from './types';
 
 /** 2時間続きの回数を、週の回数に収まる範囲にそろえる。 */
 export const doublesOf = (a: { perWeek: number; doubles?: number }) => Math.max(0, Math.min(a.doubles ?? 0, Math.floor(a.perWeek / 2)));
+
+/**
+ * 時限 period と period+1 を、2時間続きの1つのかたまりにできるか。
+ * 「昼休みをまたがない」にしているとき、昼休みの前後の時限は続けられない。
+ */
+export const canJoin = (settings: Pick<Settings, 'lunchAfter'>, period: number) => !(settings.lunchAfter && period + 1 === settings.lunchAfter);
+
+/**
+ * 同じ日の時限の並びを、続いたものを前から2つずつ組にしたかたまりに分ける（2時間続きの見分け方）。
+ * 手直しで動かすかたまりと、昼休みをまたいだ2時間続きの点検とで、同じ分け方を使う。
+ */
+export function pairRuns(periods: number[]): number[][] {
+  const runs: number[][] = [];
+  for (const p of [...periods].sort((a, b) => a - b)) {
+    const last = runs[runs.length - 1];
+    if (last && last[last.length - 1] === p - 1 && last.length < 2) last.push(p);
+    else runs.push([p]);
+  }
+  return runs;
+}
 
 /**
  * 担当する教員が全員そろって勤務できるコマが1つでもある曜日の数。

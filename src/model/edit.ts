@@ -1,7 +1,7 @@
 // 時間割の手直し（コマを動かす・入れ替える・固定する）。画面から使う、副作用のない関数。
 import type { SchoolData, SlotPos, Timetable } from './types';
 import { parseSlotKey, slotKey } from './types';
-import { ALL_PARTS, doublesOf, overloaded, partMask, sameDayAllowedMap, sameDayOkByPart } from './rules';
+import { ALL_PARTS, canJoin, doublesOf, pairRuns, overloaded, partMask, sameDayAllowedMap, sameDayOkByPart } from './rules';
 import { findConflicts } from '../solver/conflicts';
 
 type Placements = Record<string, SlotPos[]>;
@@ -21,13 +21,7 @@ export function blockAt(data: SchoolData, placements: Placements, id: string, po
   if (!has(ps, pos)) return [];
   if (doublesOfId(data, id) === 0) return [pos];
   // 同じ日の続いたコマを、前から2つずつ組にする
-  const day = ps.filter((p) => p.day === pos.day).map((p) => p.period).sort((a, b) => a - b);
-  const runs: number[][] = [];
-  for (const p of day) {
-    const last = runs[runs.length - 1];
-    if (last && last[last.length - 1] === p - 1 && last.length < 2) last.push(p);
-    else runs.push([p]);
-  }
+  const runs = pairRuns(ps.filter((p) => p.day === pos.day).map((p) => p.period));
   const run = runs.find((r) => r.includes(pos.period))!;
   return run.map((period) => ({ day: pos.day, period }));
 }
@@ -79,6 +73,7 @@ export function moveBlock(data: SchoolData, tt: Timetable, id: string, from: Slo
   const start = block[0];
   const target = block.map((p) => ({ day: to.day, period: to.period + (p.period - start.period) }));
   if (target.some((p) => p.day >= ppd.length || p.period >= ppd[p.day] || p.period < 0)) return fail('2時間続きが、その日の時限の中に収まりません。');
+  if (target.length > 1 && !canJoin(data.settings, target[0].period)) return fail('2時間続きは、昼休みをまたいで置けません（条件の画面の設定）。');
   if (target.every((p, i) => same(p, block[i]))) return { placements, moved: [], to: block };
   const others = (placements[id] ?? []).filter((p) => !block.some((b) => same(b, p)));
   if (target.some((t) => others.some((p) => same(p, t)))) return fail('同じ授業が、すでにそのコマに入っています。');

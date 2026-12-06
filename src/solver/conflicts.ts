@@ -3,9 +3,10 @@
 // 自動作成（solver.ts）の中では、同じ条件を速い形で数えている。判断の分かれやすいところは model/rules.ts にまとめている。
 import type { SchoolData, SlotPos } from '../model/types';
 import { parseSlotKey, slotKey } from '../model/types';
-import { ALL_PARTS, doublesOf, overloaded, partMask, sameDayAllowedMap, sameDayOkByPart } from '../model/rules';
+import { ALL_PARTS, canJoin, doublesOf, pairRuns, overloaded, partMask, sameDayAllowedMap, sameDayOkByPart } from '../model/rules';
 
-export type ConflictKind = 'teacher' | 'class' | 'sameDay' | 'room';
+/** lunch：2時間続きが昼休みをまたいでいる（resourceId は授業の id）。 */
+export type ConflictKind = 'teacher' | 'class' | 'sameDay' | 'room' | 'lunch';
 
 export interface ConflictInfo {
   kind: ConflictKind;
@@ -95,6 +96,18 @@ export function findConflicts(data: SchoolData, placements: Record<string, SlotP
   for (const v of byDay.values()) {
     if (sameDayOkByPart(v.entries, (id) => !!hasDoubles.get(id))) continue;
     out.push({ kind: 'sameDay', resourceId: v.resourceId, slot: { day: v.day, period: -1 }, activityIds: [...new Set(v.entries.map((e) => e.id))] });
+  }
+  // 昼休みをまたいだ2時間続き
+  if (data.settings.lunchAfter) {
+    for (const l of data.lessons) {
+      if (!hasDoubles.get(l.id)) continue;
+      const ps = placements[l.id] ?? [];
+      for (const day of new Set(ps.map((p) => p.day))) {
+        for (const run of pairRuns(ps.filter((p) => p.day === day).map((p) => p.period))) {
+          if (run.length === 2 && !canJoin(data.settings, run[0])) out.push({ kind: 'lunch', resourceId: l.id, slot: { day, period: run[0] }, activityIds: [l.id] });
+        }
+      }
+    }
   }
   // 勤務時間外
   const unavailable = new Map(data.teachers.map((t) => [t.id, new Set(t.unavailable)]));

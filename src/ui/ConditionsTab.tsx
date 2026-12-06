@@ -4,6 +4,7 @@ import type { TabProps } from './common';
 import { toCount } from './common';
 import { chipStyle, subjectHue } from './colors';
 import { MultiPick } from './MultiPick';
+import { DoublesPanel } from './DoublesPanel';
 
 const IMPORTANCE: [Importance, string][] = [
   ['low', '低'],
@@ -44,7 +45,8 @@ function CondRow({ title, desc, on, importance, onToggle, onImportance, children
   );
 }
 
-export function ConditionsTab({ data, update }: TabProps) {
+export function ConditionsTab(props: TabProps) {
+  const { data, update } = props;
   const soft = data.soft;
   const set = <K extends keyof SoftRules>(k: K, patch: Partial<SoftRules[K]>) => update((d) => ({ ...d, soft: { ...d.soft, [k]: { ...d.soft[k], ...patch } } }));
   const rowProps = (k: keyof SoftRules) => ({
@@ -65,6 +67,7 @@ export function ConditionsTab({ data, update }: TabProps) {
 
   return (
     <div className="tab-body narrow">
+      <DoublesPanel {...props} />
       <section className="card">
         <h2>できれば守る条件</h2>
         <p className="hint">
@@ -225,7 +228,10 @@ export function ConditionsTab({ data, update }: TabProps) {
           <li>同じ教科を1日に2回入れない（授業の画面で「同日可」にしたものを除く）</li>
           <li>会議の参加者に、同じ時限の授業を入れない</li>
           <li>特別教室を、同じ時限に使える数より多く使わない（{roomLessons ? `${roomLessons}件の授業が特別教室を使います` : '特別教室は基本設定で登録します'}）</li>
-          <li>2時間続きの授業は、同じ日の続いた2コマに置く（{doubleLessons ? `${doubleLessons}件の授業にあります` : '授業の画面で回数を入れます'}）</li>
+          <li>
+            2時間続きの授業は、同じ日の続いた2コマに置く（{doubleLessons ? `${doubleLessons}件の授業にあります` : 'この画面の上か、授業の画面で回数を入れます'}）
+            {data.settings.lunchAfter ? `。${data.settings.lunchAfter}時限目と${data.settings.lunchAfter + 1}時限目の間の昼休みはまたがない` : ''}
+          </li>
         </ul>
         {partLessons > 0 && <p className="hint">隔週（A週・B週）と前期・後期の授業が{partLessons}件あります。A週とB週、前期と後期の授業は、同じクラス・同じ先生でも同じコマに入れてよいものとして扱います。</p>}
       </section>

@@ -64,6 +64,7 @@ export function normalize(raw: unknown): SchoolData {
       days,
       // 曜日と同じ数だけそろえる
       periodsPerDay: days.map((_, i) => count(periods[i], base.settings.periodsPerDay[i] ?? 6, MAX_PERIODS)),
+      lunchAfter: rs.lunchAfter === undefined ? undefined : count(rs.lunchAfter, 0, MAX_PERIODS) || undefined,
     },
     subjects: withId(raw.subjects).map((s) => ({ ...s, name: str(s.name), short: str(s.short), avoidPeriods: s.avoidPeriods === undefined ? undefined : list(s.avoidPeriods).filter(Number.isInteger), avoidDays: s.avoidDays === undefined ? undefined : list(s.avoidDays).filter(Number.isInteger) }) as Subject),
     classes: withId(raw.classes).map((c) => ({ ...c, name: str(c.name), grade: count(c.grade, 1), kind: c.kind === 'special' ? 'special' : 'regular' }) as ClassGroup),

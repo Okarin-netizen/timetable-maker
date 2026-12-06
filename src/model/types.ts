@@ -16,6 +16,11 @@ export interface Settings {
   days: string[];
   /** 曜日ごとの時限数。days と同じ長さ。 */
   periodsPerDay: number[];
+  /**
+   * 昼休みの前の時限の数（例：4 なら4限と5限の間が昼休み）。
+   * 入っていれば、2時間続きを昼休みをまたいで置かない。なければ、どの時限の間でも続けてよい。
+   */
+  lunchAfter?: number;
 }
 
 export interface Subject {
